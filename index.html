@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luthier Bolometer</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="game-header">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">◆</span>
+        <h1>Luthier Bolometer</h1>
+      </div>
+      <div class="hud" aria-label="Game status">
+        <div class="hud-item">
+          <span class="hud-label">Level</span>
+          <span id="hud-level" class="hud-value">1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Timer</span>
+          <span id="hud-timer" class="hud-value">60.0s</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <canvas id="game-canvas" aria-label="Luthier Bolometer workshop bench"></canvas>
+
+      <section id="menu-overlay" class="overlay" role="dialog" aria-labelledby="menu-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Acoustic Workshop Strategy</p>
+          <h2 id="menu-title">Luthier Bolometer</h2>
+          <p class="overlay-copy">
+            Operate your soundboard-fret bolometer rig across the bench. Aim radiant sensors
+            toward hidden thermal anomalies before ambient temperature shifts interfere.
+          </p>
+          <button id="start-btn" class="btn-primary" type="button">Start Game</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
