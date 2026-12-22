@@ -33,6 +33,7 @@ export class Game {
       angle: -Math.PI / 4,
       isScanning: false,
       collisionFlash: 0,
+      condition: 100,
     };
 
     // Thermal scanning & heat sources
@@ -40,6 +41,12 @@ export class Game {
     this.scanHalfAngle = 0.32;
     this.heatSources = [];
     this.obstacles = [];
+
+    // Workshop temperature & player feedback
+    this.elapsedTime = 0;
+    this.workshopTemp = 22.0;
+    this.collisionNotifCooldown = 0;
+    this.notification = { text: "", type: "info", timer: 0 };
 
     // Input state
     this.input = {
@@ -125,9 +132,20 @@ export class Game {
     this.rig.vy = 0;
     this.rig.isScanning = false;
     this.rig.collisionFlash = 0;
+    this.rig.condition = 100;
+    this.elapsedTime = 0;
+    this.workshopTemp = 22.0;
+    this.collisionNotifCooldown = 0;
+    this.notification = { text: "", type: "info", timer: 0 };
     this._spawnHeatSources();
     this._spawnObstacles();
     this._syncUI();
+  }
+
+  _showNotification(text, type = "info", duration = 2.0) {
+    this.notification.text = text;
+    this.notification.type = type;
+    this.notification.timer = duration;
   }
 
   _spawnObstacles() {
@@ -173,6 +191,15 @@ export class Game {
     }
 
     this.timer = Math.max(0, this.timer - dt);
+    this.elapsedTime += dt;
+    this.workshopTemp = 22.0 + Math.sin(this.elapsedTime * 0.45) * 6.5;
+
+    if (this.notification.timer > 0) {
+      this.notification.timer = Math.max(0, this.notification.timer - dt);
+    }
+    if (this.collisionNotifCooldown > 0) {
+      this.collisionNotifCooldown = Math.max(0, this.collisionNotifCooldown - dt);
+    }
 
     // Keyboard movement (WASD + Arrow keys)
     let moveX = 0;
@@ -206,8 +233,13 @@ export class Game {
         obs.hitFlash = Math.max(0, obs.hitFlash - dt);
       }
       if (resolveCircleRectCollision(this.rig, obs)) {
-        this.rig.collisionFlash = 0.2;
-        obs.hitFlash = 0.2;
+        this.rig.collisionFlash = 0.25;
+        obs.hitFlash = 0.25;
+        if (this.collisionNotifCooldown <= 0) {
+          this.rig.condition = Math.max(0, this.rig.condition - 5);
+          this.collisionNotifCooldown = 1.2;
+          this._showNotification("OBSTACLE COLLISION!", "warn", 1.4);
+        }
       }
     }
 
@@ -265,6 +297,7 @@ export class Game {
           source.detected = true;
           source.pulse = 0;
           this.score += 100;
+          this._showNotification("HEAT SOURCE DETECTED! (+100)", "success", 2.2);
         }
       } else {
         source.progress = Math.max(0, source.progress - dt * 0.25);
@@ -451,14 +484,41 @@ export class Game {
   _syncUI() {
     if (this.ui.scanEl) {
       const active = this.state === GAME_STATES.PLAYING && this.rig.isScanning;
-      this.ui.scanEl.textContent = active ? "Active" : "Idle";
+      this.ui.scanEl.textContent = active ? "ACTIVE" : "IDLE";
       this.ui.scanEl.classList.toggle("hud-scan-active", active);
       this.ui.scanEl.classList.toggle("hud-scan-idle", !active);
     }
     if (this.ui.sourcesEl) {
       const detected = this.heatSources.filter((s) => s.detected).length;
       const total = this.heatSources.length || 3;
-      this.ui.sourcesEl.textContent = `${detected} / ${total}`;
+      this.ui.sourcesEl.textContent = `${detected}/${total}`;
+    }
+    if (this.ui.conditionEl) {
+      const cond = Math.round(this.rig.condition);
+      this.ui.conditionEl.textContent = `${cond}%`;
+      this.ui.conditionEl.classList.toggle("hud-condition-good", cond > 50);
+      this.ui.conditionEl.classList.toggle("hud-condition-warn", cond <= 50);
+    }
+    if (this.ui.tempValueEl && this.ui.tempBarEl) {
+      this.ui.tempValueEl.textContent = `${this.workshopTemp.toFixed(1)}°C`;
+      const pct = Math.min(100, Math.max(5, ((this.workshopTemp - 14) / 18) * 100));
+      this.ui.tempBarEl.style.width = `${pct.toFixed(0)}%`;
+      if (this.workshopTemp >= 26) {
+        this.ui.tempBarEl.style.backgroundColor = "#ff6b4a";
+      } else if (this.workshopTemp >= 23) {
+        this.ui.tempBarEl.style.backgroundColor = "#ffbe66";
+      } else {
+        this.ui.tempBarEl.style.backgroundColor = "#7ec8e3";
+      }
+    }
+    if (this.ui.notificationEl) {
+      const show = this.state === GAME_STATES.PLAYING && this.notification.timer > 0;
+      this.ui.notificationEl.classList.toggle("hidden", !show);
+      if (show) {
+        this.ui.notificationEl.textContent = this.notification.text;
+        this.ui.notificationEl.classList.toggle("notif-success", this.notification.type === "success");
+        this.ui.notificationEl.classList.toggle("notif-warn", this.notification.type === "warn");
+      }
     }
     if (this.ui.levelEl) {
       this.ui.levelEl.textContent = String(this.level);
