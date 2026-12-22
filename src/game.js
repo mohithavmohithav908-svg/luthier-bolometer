@@ -20,13 +20,34 @@ export class Game {
     this.score = 0;
     this.timer = 60.0;
 
-    // Placeholder bolometer rig state
+    // Controllable bolometer rig state
     this.rig = {
       x: this.width * 0.5,
       y: this.height * 0.5,
+      vx: 0,
+      vy: 0,
+      speed: 250,
       radius: 18,
       angle: -Math.PI / 4,
+      isScanning: false,
     };
+
+    // Input state
+    this.input = {
+      keys: new Set(),
+      mouse: {
+        x: this.width * 0.6,
+        y: this.height * 0.4,
+        isDown: false,
+      },
+    };
+
+    this._onKeyDown = (e) => this._handleKeyDown(e);
+    this._onKeyUp = (e) => this._handleKeyUp(e);
+    this._onMouseMove = (e) => this._handleMouseMove(e);
+    this._onMouseDown = (e) => this._handleMouseDown(e);
+    this._onMouseUp = () => this._handleMouseUp();
+    this._onMouseLeave = () => this._handleMouseUp();
 
     this._bindEvents();
     this._syncUI();
@@ -36,6 +57,52 @@ export class Game {
     if (this.ui.startBtn) {
       this.ui.startBtn.addEventListener("click", () => this.startGame());
     }
+
+    window.addEventListener("keydown", this._onKeyDown);
+    window.addEventListener("keyup", this._onKeyUp);
+    this.canvas.addEventListener("mousemove", this._onMouseMove);
+    this.canvas.addEventListener("mousedown", this._onMouseDown);
+    window.addEventListener("mouseup", this._onMouseUp);
+    this.canvas.addEventListener("mouseleave", this._onMouseLeave);
+  }
+
+  destroy() {
+    window.removeEventListener("keydown", this._onKeyDown);
+    window.removeEventListener("keyup", this._onKeyUp);
+    this.canvas.removeEventListener("mousemove", this._onMouseMove);
+    this.canvas.removeEventListener("mousedown", this._onMouseDown);
+    window.removeEventListener("mouseup", this._onMouseUp);
+    this.canvas.removeEventListener("mouseleave", this._onMouseLeave);
+  }
+
+  _handleKeyDown(e) {
+    const key = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+      if (this.state === GAME_STATES.PLAYING) {
+        e.preventDefault();
+      }
+    }
+    this.input.keys.add(key);
+  }
+
+  _handleKeyUp(e) {
+    this.input.keys.delete(e.key.toLowerCase());
+  }
+
+  _handleMouseMove(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.input.mouse.x = e.clientX - rect.left;
+    this.input.mouse.y = e.clientY - rect.top;
+  }
+
+  _handleMouseDown(e) {
+    if (e.button === 0 && this.state === GAME_STATES.PLAYING) {
+      this.input.mouse.isDown = true;
+    }
+  }
+
+  _handleMouseUp() {
+    this.input.mouse.isDown = false;
   }
 
   startGame() {
@@ -45,14 +112,24 @@ export class Game {
     this.state = GAME_STATES.PLAYING;
     this.rig.x = this.width * 0.5;
     this.rig.y = this.height * 0.5;
+    this.rig.vx = 0;
+    this.rig.vy = 0;
+    this.rig.isScanning = false;
     this._syncUI();
   }
 
   resize(width, height) {
     this.width = width;
     this.height = height;
-    this.rig.x = Math.min(Math.max(this.rig.x, 40), Math.max(40, width - 40));
-    this.rig.y = Math.min(Math.max(this.rig.y, 40), Math.max(40, height - 40));
+    this._clampRigToBounds();
+  }
+
+  _clampRigToBounds() {
+    const margin = 18 + this.rig.radius;
+    const maxX = Math.max(margin, this.width - margin);
+    const maxY = Math.max(margin, this.height - margin);
+    this.rig.x = Math.min(Math.max(this.rig.x, margin), maxX);
+    this.rig.y = Math.min(Math.max(this.rig.y, margin), maxY);
   }
 
   update(dt) {
@@ -61,7 +138,39 @@ export class Game {
     }
 
     this.timer = Math.max(0, this.timer - dt);
-    this.rig.angle += dt * 0.6;
+
+    // Keyboard movement (WASD + Arrow keys)
+    let moveX = 0;
+    let moveY = 0;
+    if (this.input.keys.has("w") || this.input.keys.has("arrowup")) moveY -= 1;
+    if (this.input.keys.has("s") || this.input.keys.has("arrowdown")) moveY += 1;
+    if (this.input.keys.has("a") || this.input.keys.has("arrowleft")) moveX -= 1;
+    if (this.input.keys.has("d") || this.input.keys.has("arrowright")) moveX += 1;
+
+    if (moveX !== 0 && moveY !== 0) {
+      const invSqrt2 = Math.SQRT1_2;
+      moveX *= invSqrt2;
+      moveY *= invSqrt2;
+    }
+
+    const targetVx = moveX * this.rig.speed;
+    const targetVy = moveY * this.rig.speed;
+    const smoothing = Math.min(1, dt * 14);
+    this.rig.vx += (targetVx - this.rig.vx) * smoothing;
+    this.rig.vy += (targetVy - this.rig.vy) * smoothing;
+
+    this.rig.x += this.rig.vx * dt;
+    this.rig.y += this.rig.vy * dt;
+    this._clampRigToBounds();
+
+    // Mouse aiming
+    const dx = this.input.mouse.x - this.rig.x;
+    const dy = this.input.mouse.y - this.rig.y;
+    if (dx !== 0 || dy !== 0) {
+      this.rig.angle = Math.atan2(dy, dx);
+    }
+
+    this.rig.isScanning = this.input.mouse.isDown;
 
     if (this.timer <= 0) {
       this.state = GAME_STATES.LOSE;
@@ -72,7 +181,10 @@ export class Game {
 
   render(ctx) {
     this._renderWorkshopBench(ctx);
-    this._renderPlaceholderRig(ctx);
+    this._renderBolometerRig(ctx);
+    if (this.state === GAME_STATES.PLAYING) {
+      this._renderAimReticle(ctx);
+    }
   }
 
   _renderWorkshopBench(ctx) {
@@ -103,19 +215,23 @@ export class Game {
     ctx.strokeRect(18, 18, Math.max(0, width - 36), Math.max(0, height - 36));
   }
 
-  _renderPlaceholderRig(ctx) {
-    const { x, y, radius, angle } = this.rig;
+  _renderBolometerRig(ctx) {
+    const { x, y, radius, angle, isScanning } = this.rig;
+    const coneRange = isScanning ? 145 : 105;
+    const coneSpread = isScanning ? 0.3 : 0.24;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // Radiant sensor cone preview
+    // Radiant sensor cone
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 90, -0.25, 0.25);
+    ctx.arc(0, 0, coneRange, -coneSpread, coneSpread);
     ctx.closePath();
-    ctx.fillStyle = "rgba(229, 154, 60, 0.16)";
+    ctx.fillStyle = isScanning
+      ? "rgba(255, 190, 102, 0.28)"
+      : "rgba(229, 154, 60, 0.16)";
     ctx.fill();
 
     // Rig chassis
@@ -124,17 +240,41 @@ export class Game {
     ctx.fillStyle = "#221c18";
     ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = "#e59a3c";
+    ctx.strokeStyle = isScanning ? "#ffbe66" : "#e59a3c";
     ctx.stroke();
 
-    // Aiming pointer
+    // Aiming direction indicator
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(radius + 10, 0);
+    ctx.lineTo(radius + 12, 0);
     ctx.strokeStyle = "#ffbe66";
     ctx.lineWidth = 3;
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  _renderAimReticle(ctx) {
+    const { x, y, isDown } = this.input.mouse;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = isDown ? "#ffbe66" : "rgba(255, 190, 102, 0.65)";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, isDown ? 9 : 7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(-4, 0);
+    ctx.moveTo(4, 0);
+    ctx.lineTo(12, 0);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, -4);
+    ctx.moveTo(0, 4);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
     ctx.restore();
   }
 
