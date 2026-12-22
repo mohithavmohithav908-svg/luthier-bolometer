@@ -1,3 +1,8 @@
+import {
+  resolveCircleRectCollision,
+  lineIntersectsRect,
+} from "./systems/collision.js";
+
 export const GAME_STATES = {
   MENU: "MENU",
   PLAYING: "PLAYING",
@@ -30,6 +35,7 @@ export class Game {
       radius: 18,
       angle: -Math.PI / 4,
       isScanning: false,
+      collisionFlash: 0,
     };
 
     // Thermal scanning & heat sources
@@ -121,8 +127,38 @@ export class Game {
     this.rig.vx = 0;
     this.rig.vy = 0;
     this.rig.isScanning = false;
+    this.rig.collisionFlash = 0;
+    this._spawnObstacles();
     this._spawnHeatSources();
     this._syncUI();
+  }
+
+  _spawnObstacles() {
+    const w = this.width;
+    const h = this.height;
+    this.obstacles = [
+      {
+        x: Math.round(w * 0.28),
+        y: Math.round(h * 0.28),
+        width: 72,
+        height: 28,
+        label: "Brace",
+      },
+      {
+        x: Math.round(w * 0.64),
+        y: Math.round(h * 0.34),
+        width: 30,
+        height: 86,
+        label: "Clamp",
+      },
+      {
+        x: Math.round(w * 0.36),
+        y: Math.round(h * 0.66),
+        width: 84,
+        height: 26,
+        label: "Fret Block",
+      },
+    ];
   }
 
   _spawnHeatSources() {
@@ -181,6 +217,17 @@ export class Game {
 
     this.rig.x += this.rig.vx * dt;
     this.rig.y += this.rig.vy * dt;
+
+    if (this.rig.collisionFlash > 0) {
+      this.rig.collisionFlash = Math.max(0, this.rig.collisionFlash - dt);
+    }
+
+    for (const obs of this.obstacles) {
+      if (resolveCircleRectCollision(this.rig, obs)) {
+        this.rig.collisionFlash = 0.18;
+      }
+    }
+
     this._clampRigToBounds();
 
     // Mouse aiming
@@ -244,15 +291,7 @@ export class Game {
 
   _isLineBlockedByObstacle(x1, y1, x2, y2) {
     for (const obs of this.obstacles) {
-      // Circle-segment intersection check for future obstacle support
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const lenSq = dx * dx + dy * dy;
-      if (lenSq === 0) continue;
-      const t = Math.max(0, Math.min(1, ((obs.x - x1) * dx + (obs.y - y1) * dy) / lenSq));
-      const projX = x1 + t * dx;
-      const projY = y1 + t * dy;
-      if (Math.hypot(obs.x - projX, obs.y - projY) <= (obs.radius || 16)) {
+      if (lineIntersectsRect(x1, y1, x2, y2, obs)) {
         return true;
       }
     }
@@ -261,10 +300,29 @@ export class Game {
 
   render(ctx) {
     this._renderWorkshopBench(ctx);
+    this._renderObstacles(ctx);
     this._renderHeatSources(ctx);
     this._renderBolometerRig(ctx);
     if (this.state === GAME_STATES.PLAYING) {
       this._renderAimReticle(ctx);
+    }
+  }
+
+  _renderObstacles(ctx) {
+    for (const obs of this.obstacles) {
+      ctx.save();
+      ctx.fillStyle = "#241912";
+      ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+      ctx.strokeStyle = "#8a5a36";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+
+      // Subtle inner bevel
+      ctx.strokeStyle = "rgba(229, 154, 60, 0.22)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(obs.x + 3, obs.y + 3, obs.width - 6, obs.height - 6);
+      ctx.restore();
     }
   }
 
@@ -369,7 +427,12 @@ export class Game {
     ctx.fillStyle = "#221c18";
     ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = isScanning ? "#ffbe66" : "#e59a3c";
+    ctx.strokeStyle =
+      this.rig.collisionFlash > 0
+        ? "#ff6b4a"
+        : isScanning
+          ? "#ffbe66"
+          : "#e59a3c";
     ctx.stroke();
 
     // Aiming direction indicator
