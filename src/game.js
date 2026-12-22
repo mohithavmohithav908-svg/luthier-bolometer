@@ -1,7 +1,4 @@
-import {
-  resolveCircleRectCollision,
-  lineIntersectsRect,
-} from "./systems/collision.js";
+import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
 
 export const GAME_STATES = {
   MENU: "MENU",
@@ -128,8 +125,8 @@ export class Game {
     this.rig.vy = 0;
     this.rig.isScanning = false;
     this.rig.collisionFlash = 0;
-    this._spawnObstacles();
     this._spawnHeatSources();
+    this._spawnObstacles();
     this._syncUI();
   }
 
@@ -137,27 +134,9 @@ export class Game {
     const w = this.width;
     const h = this.height;
     this.obstacles = [
-      {
-        x: Math.round(w * 0.28),
-        y: Math.round(h * 0.28),
-        width: 72,
-        height: 28,
-        label: "Brace",
-      },
-      {
-        x: Math.round(w * 0.64),
-        y: Math.round(h * 0.34),
-        width: 30,
-        height: 86,
-        label: "Clamp",
-      },
-      {
-        x: Math.round(w * 0.36),
-        y: Math.round(h * 0.66),
-        width: 84,
-        height: 26,
-        label: "Fret Block",
-      },
+      { x: w * 0.28, y: h * 0.24, width: 78, height: 28, label: "Brace", hitFlash: 0 },
+      { x: w * 0.64, y: h * 0.42, width: 32, height: 92, label: "Clamp", hitFlash: 0 },
+      { x: w * 0.34, y: h * 0.66, width: 96, height: 26, label: "Bridge", hitFlash: 0 },
     ];
   }
 
@@ -223,8 +202,12 @@ export class Game {
     }
 
     for (const obs of this.obstacles) {
+      if (obs.hitFlash > 0) {
+        obs.hitFlash = Math.max(0, obs.hitFlash - dt);
+      }
       if (resolveCircleRectCollision(this.rig, obs)) {
-        this.rig.collisionFlash = 0.18;
+        this.rig.collisionFlash = 0.2;
+        obs.hitFlash = 0.2;
       }
     }
 
@@ -291,7 +274,7 @@ export class Game {
 
   _isLineBlockedByObstacle(x1, y1, x2, y2) {
     for (const obs of this.obstacles) {
-      if (lineIntersectsRect(x1, y1, x2, y2, obs)) {
+      if (segmentIntersectsRect(x1, y1, x2, y2, obs)) {
         return true;
       }
     }
@@ -310,18 +293,13 @@ export class Game {
 
   _renderObstacles(ctx) {
     for (const obs of this.obstacles) {
+      const isHit = obs.hitFlash > 0;
       ctx.save();
-      ctx.fillStyle = "#241912";
+      ctx.fillStyle = isHit ? "#5c2e22" : "#2b1d14";
+      ctx.strokeStyle = isHit ? "#ff6b4a" : "#8b6343";
+      ctx.lineWidth = isHit ? 2.5 : 2;
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-
-      ctx.strokeStyle = "#8a5a36";
-      ctx.lineWidth = 2;
       ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
-
-      // Subtle inner bevel
-      ctx.strokeStyle = "rgba(229, 154, 60, 0.22)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(obs.x + 3, obs.y + 3, obs.width - 6, obs.height - 6);
       ctx.restore();
     }
   }
