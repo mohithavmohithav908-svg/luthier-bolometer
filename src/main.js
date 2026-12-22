@@ -4,6 +4,8 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const game = new Game(canvas, {
+  scanEl: document.getElementById("hud-scan"),
+  sourcesEl: document.getElementById("hud-sources"),
   levelEl: document.getElementById("hud-level"),
   scoreEl: document.getElementById("hud-score"),
   timerEl: document.getElementById("hud-timer"),

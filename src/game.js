@@ -32,6 +32,12 @@ export class Game {
       isScanning: false,
     };
 
+    // Thermal scanning & heat sources
+    this.scanRange = 175;
+    this.scanHalfAngle = 0.32;
+    this.heatSources = [];
+    this.obstacles = [];
+
     // Input state
     this.input = {
       keys: new Set(),
@@ -115,7 +121,21 @@ export class Game {
     this.rig.vx = 0;
     this.rig.vy = 0;
     this.rig.isScanning = false;
+    this._spawnHeatSources();
     this._syncUI();
+  }
+
+  _spawnHeatSources() {
+    const padX = Math.max(80, this.width * 0.16);
+    const padY = Math.max(70, this.height * 0.18);
+    const w = Math.max(200, this.width - padX * 2);
+    const h = Math.max(160, this.height - padY * 2);
+
+    this.heatSources = [
+      { x: padX + w * 0.15, y: padY + h * 0.2, radius: 16, progress: 0, detected: false, pulse: 0 },
+      { x: padX + w * 0.85, y: padY + h * 0.25, radius: 16, progress: 0, detected: false, pulse: 0 },
+      { x: padX + w * 0.55, y: padY + h * 0.82, radius: 16, progress: 0, detected: false, pulse: 0 },
+    ];
   }
 
   resize(width, height) {
@@ -171,6 +191,7 @@ export class Game {
     }
 
     this.rig.isScanning = this.input.mouse.isDown;
+    this._updateThermalScanning(dt);
 
     if (this.timer <= 0) {
       this.state = GAME_STATES.LOSE;
@@ -179,11 +200,119 @@ export class Game {
     this._syncUI();
   }
 
+  _updateThermalScanning(dt) {
+    for (const source of this.heatSources) {
+      if (source.detected) {
+        source.pulse += dt * 3;
+        continue;
+      }
+
+      if (!this.rig.isScanning) {
+        source.progress = Math.max(0, source.progress - dt * 0.35);
+        continue;
+      }
+
+      const dx = source.x - this.rig.x;
+      const dy = source.y - this.rig.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > this.scanRange + source.radius) {
+        source.progress = Math.max(0, source.progress - dt * 0.25);
+        continue;
+      }
+
+      const angleToSource = Math.atan2(dy, dx);
+      let angleDiff = angleToSource - this.rig.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+      const inCone = Math.abs(angleDiff) <= this.scanHalfAngle;
+      const blocked = this._isLineBlockedByObstacle(this.rig.x, this.rig.y, source.x, source.y);
+
+      if (inCone && !blocked) {
+        source.progress = Math.min(1, source.progress + dt * 1.15);
+        if (source.progress >= 1) {
+          source.detected = true;
+          source.pulse = 0;
+          this.score += 100;
+        }
+      } else {
+        source.progress = Math.max(0, source.progress - dt * 0.25);
+      }
+    }
+  }
+
+  _isLineBlockedByObstacle(x1, y1, x2, y2) {
+    for (const obs of this.obstacles) {
+      // Circle-segment intersection check for future obstacle support
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) continue;
+      const t = Math.max(0, Math.min(1, ((obs.x - x1) * dx + (obs.y - y1) * dy) / lenSq));
+      const projX = x1 + t * dx;
+      const projY = y1 + t * dy;
+      if (Math.hypot(obs.x - projX, obs.y - projY) <= (obs.radius || 16)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   render(ctx) {
     this._renderWorkshopBench(ctx);
+    this._renderHeatSources(ctx);
     this._renderBolometerRig(ctx);
     if (this.state === GAME_STATES.PLAYING) {
       this._renderAimReticle(ctx);
+    }
+  }
+
+  _renderHeatSources(ctx) {
+    for (const source of this.heatSources) {
+      if (source.detected) {
+        const glowRadius = source.radius + 14 + Math.sin(source.pulse) * 3;
+        const grad = ctx.createRadialGradient(
+          source.x,
+          source.y,
+          2,
+          source.x,
+          source.y,
+          glowRadius
+        );
+        grad.addColorStop(0, "rgba(255, 224, 150, 0.95)");
+        grad.addColorStop(0.45, "rgba(255, 136, 48, 0.65)");
+        grad.addColorStop(1, "rgba(229, 90, 28, 0)");
+
+        ctx.beginPath();
+        ctx.arc(source.x, source.y, glowRadius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(source.x, source.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff3d1";
+        ctx.fill();
+      } else if (source.progress > 0.02) {
+        // Subtle thermal detection feedback while scanning
+        ctx.beginPath();
+        ctx.arc(source.x, source.y, source.radius + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 168, 76, ${0.25 + source.progress * 0.55})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(
+          source.x,
+          source.y,
+          source.radius + 10,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * source.progress
+        );
+        ctx.strokeStyle = "#ffbe66";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
     }
   }
 
@@ -279,6 +408,17 @@ export class Game {
   }
 
   _syncUI() {
+    if (this.ui.scanEl) {
+      const active = this.state === GAME_STATES.PLAYING && this.rig.isScanning;
+      this.ui.scanEl.textContent = active ? "Active" : "Idle";
+      this.ui.scanEl.classList.toggle("hud-scan-active", active);
+      this.ui.scanEl.classList.toggle("hud-scan-idle", !active);
+    }
+    if (this.ui.sourcesEl) {
+      const detected = this.heatSources.filter((s) => s.detected).length;
+      const total = this.heatSources.length || 3;
+      this.ui.sourcesEl.textContent = `${detected} / ${total}`;
+    }
     if (this.ui.levelEl) {
       this.ui.levelEl.textContent = String(this.level);
     }
