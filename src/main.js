@@ -15,6 +15,7 @@ const game = new Game(canvas, {
   timerEl: document.getElementById("hud-timer"),
   menuOverlay: document.getElementById("menu-overlay"),
   startBtn: document.getElementById("start-btn"),
+  startLevel2Btn: document.getElementById("start-level2-btn"),
 });
 
 function resizeCanvas() {

@@ -1,4 +1,5 @@
 import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
+import { getLevelConfig } from "./levels.js";
 
 export const GAME_STATES = {
   MENU: "MENU",
@@ -19,8 +20,9 @@ export class Game {
 
     this.state = GAME_STATES.MENU;
     this.level = 1;
+    this.levelConfig = getLevelConfig(1, this.width, this.height);
     this.score = 0;
-    this.timer = 60.0;
+    this.timer = this.levelConfig.timer;
 
     // Controllable bolometer rig state
     this.rig = {
@@ -71,7 +73,10 @@ export class Game {
 
   _bindEvents() {
     if (this.ui.startBtn) {
-      this.ui.startBtn.addEventListener("click", () => this.startGame());
+      this.ui.startBtn.addEventListener("click", () => this.startGame(1));
+    }
+    if (this.ui.startLevel2Btn) {
+      this.ui.startLevel2Btn.addEventListener("click", () => this.startGame(2));
     }
 
     window.addEventListener("keydown", this._onKeyDown);
@@ -121,10 +126,11 @@ export class Game {
     this.input.mouse.isDown = false;
   }
 
-  startGame() {
-    this.level = 1;
+  startGame(levelNumber = 1) {
+    this.level = levelNumber;
+    this.levelConfig = getLevelConfig(levelNumber, this.width, this.height);
     this.score = 0;
-    this.timer = 60.0;
+    this.timer = this.levelConfig.timer;
     this.state = GAME_STATES.PLAYING;
     this.rig.x = this.width * 0.5;
     this.rig.y = this.height * 0.5;
@@ -134,11 +140,11 @@ export class Game {
     this.rig.collisionFlash = 0;
     this.rig.condition = 100;
     this.elapsedTime = 0;
-    this.workshopTemp = 22.0;
+    this.workshopTemp = this.levelConfig.baseTemp;
     this.collisionNotifCooldown = 0;
     this.notification = { text: "", type: "info", timer: 0 };
-    this._spawnHeatSources();
-    this._spawnObstacles();
+    this.heatSources = this.levelConfig.heatSources;
+    this.obstacles = this.levelConfig.obstacles;
     this._syncUI();
   }
 
@@ -192,7 +198,9 @@ export class Game {
 
     this.timer = Math.max(0, this.timer - dt);
     this.elapsedTime += dt;
-    this.workshopTemp = 22.0 + Math.sin(this.elapsedTime * 0.45) * 6.5;
+    this.workshopTemp =
+      this.levelConfig.baseTemp +
+      Math.sin(this.elapsedTime * this.levelConfig.tempSpeed) * this.levelConfig.tempAmplitude;
 
     if (this.notification.timer > 0) {
       this.notification.timer = Math.max(0, this.notification.timer - dt);
@@ -325,11 +333,12 @@ export class Game {
   }
 
   _renderObstacles(ctx) {
+    const { theme } = this.levelConfig;
     for (const obs of this.obstacles) {
       const isHit = obs.hitFlash > 0;
       ctx.save();
-      ctx.fillStyle = isHit ? "#5c2e22" : "#2b1d14";
-      ctx.strokeStyle = isHit ? "#ff6b4a" : "#8b6343";
+      ctx.fillStyle = isHit ? "#5c2e22" : theme.obstacleFill;
+      ctx.strokeStyle = isHit ? "#ff6b4a" : theme.obstacleStroke;
       ctx.lineWidth = isHit ? 2.5 : 2;
       ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
       ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
@@ -387,17 +396,18 @@ export class Game {
 
   _renderWorkshopBench(ctx) {
     const { width, height } = this;
+    const { theme } = this.levelConfig;
 
     // Base wooden bench surface
     const grad = ctx.createLinearGradient(0, 0, 0, height);
-    grad.addColorStop(0, "#3b281c");
-    grad.addColorStop(0.5, "#4a3222");
-    grad.addColorStop(1, "#2b1d14");
+    grad.addColorStop(0, theme.benchTop);
+    grad.addColorStop(0.5, theme.benchMid);
+    grad.addColorStop(1, theme.benchBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle wood grain / fret lines
-    ctx.strokeStyle = "rgba(229, 154, 60, 0.08)";
+    ctx.strokeStyle = theme.fretColor;
     ctx.lineWidth = 1;
     const fretSpacing = 64;
     for (let x = fretSpacing; x < width; x += fretSpacing) {
@@ -407,8 +417,15 @@ export class Game {
       ctx.stroke();
     }
 
+    // Acoustic soundboard rosette detail
+    ctx.strokeStyle = theme.rosetteColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(width * 0.5, height * 0.5, 72, 0, Math.PI * 2);
+    ctx.stroke();
+
     // Bench border frame
-    ctx.strokeStyle = "rgba(229, 154, 60, 0.35)";
+    ctx.strokeStyle = theme.borderColor;
     ctx.lineWidth = 2;
     ctx.strokeRect(18, 18, Math.max(0, width - 36), Math.max(0, height - 36));
   }
@@ -490,7 +507,7 @@ export class Game {
     }
     if (this.ui.sourcesEl) {
       const detected = this.heatSources.filter((s) => s.detected).length;
-      const total = this.heatSources.length || 3;
+      const total = this.heatSources.length || this.levelConfig.heatSources.length;
       this.ui.sourcesEl.textContent = `${detected}/${total}`;
     }
     if (this.ui.conditionEl) {
@@ -521,7 +538,7 @@ export class Game {
       }
     }
     if (this.ui.levelEl) {
-      this.ui.levelEl.textContent = String(this.level);
+      this.ui.levelEl.textContent = `${this.level} · ${this.levelConfig.name}`;
     }
     if (this.ui.scoreEl) {
       this.ui.scoreEl.textContent = String(this.score);

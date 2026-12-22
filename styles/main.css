@@ -255,7 +255,34 @@ body {
   box-shadow: 0 8px 22px rgba(229, 154, 60, 0.42);
 }
 
-.btn-primary:active {
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.btn-secondary {
+  appearance: none;
+  border: 1px solid var(--amber);
+  background: rgba(229, 154, 60, 0.14);
+  color: var(--amber-bright);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 12px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  background: rgba(229, 154, 60, 0.24);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
   transform: translateY(0);
 }
 
