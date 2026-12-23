@@ -565,6 +565,29 @@ body {
   gap: 4px;
 }
 
+.settings-select {
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+body.high-contrast {
+  --bg-charcoal: #000000;
+  --bg-panel: #0d0d0d;
+  --text-main: #ffffff;
+  --text-muted: #e0e0e0;
+  --amber: #ffd000;
+  --amber-bright: #ffe64d;
+  --border-subtle: rgba(255, 230, 77, 0.7);
+}
+
+body.text-large {
+  font-size: 18px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

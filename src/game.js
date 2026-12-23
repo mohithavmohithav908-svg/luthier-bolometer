@@ -3,6 +3,7 @@ import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
 import { ProgressionManager } from "./systems/progression.js";
 import { AchievementManager, ACHIEVEMENTS } from "./systems/achievements.js";
 import { AudioManager } from "./systems/audio.js";
+import { SettingsManager } from "./systems/settings.js";
 import { getLevelConfig, DIFFICULTY_SETTINGS } from "./levels.js";
 
 export const GAME_STATES = {
@@ -29,7 +30,10 @@ export class Game {
     this.progression = new ProgressionManager(2);
     this.achievements = new AchievementManager();
     this.audio = new AudioManager();
+    this.settingsManager = new SettingsManager();
     this.showAchievements = false;
+    this.showAudio = false;
+    this.showSettings = false;
     this.prefersReducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     this.ambientDust = Array.from({ length: 24 }, () => ({
@@ -206,6 +210,77 @@ export class Game {
     if (this.ui.audioSfxEl) {
       this.ui.audioSfxEl.addEventListener("input", (e) => {
         this.audio.updateSettings({ sfxVolume: parseFloat(e.target.value) });
+      });
+    }
+    if (this.ui.settingsBtn) {
+      this.ui.settingsBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showSettings = true;
+        this._syncSettingsUI();
+        this._syncUI();
+      });
+    }
+    if (this.ui.pauseSettingsBtn) {
+      this.ui.pauseSettingsBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showSettings = true;
+        this._syncSettingsUI();
+        this._syncUI();
+      });
+    }
+    if (this.ui.settingsAudioBtn) {
+      this.ui.settingsAudioBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showSettings = false;
+        this.showAudio = true;
+        this._syncAudioUI();
+        this._syncUI();
+      });
+    }
+    if (this.ui.settingsCloseBtn) {
+      this.ui.settingsCloseBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showSettings = false;
+        this._syncUI();
+      });
+    }
+    if (this.ui.setGraphicsEl) {
+      this.ui.setGraphicsEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ graphicsQuality: e.target.value });
+      });
+    }
+    if (this.ui.setTouchEl) {
+      this.ui.setTouchEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ touchVisibility: e.target.value });
+        this._syncUI();
+      });
+    }
+    if (this.ui.setTextSizeEl) {
+      this.ui.setTextSizeEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ textSize: e.target.value });
+        this._applyGlobalSettings();
+      });
+    }
+    if (this.ui.setParticlesEl) {
+      this.ui.setParticlesEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ particles: e.target.checked });
+      });
+    }
+    if (this.ui.setNotifsEl) {
+      this.ui.setNotifsEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ notifications: e.target.checked });
+        this._syncUI();
+      });
+    }
+    if (this.ui.setReducedMotionEl) {
+      this.ui.setReducedMotionEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ reducedMotion: e.target.checked });
+      });
+    }
+    if (this.ui.setHighContrastEl) {
+      this.ui.setHighContrastEl.addEventListener("change", (e) => {
+        this.settingsManager.update({ highContrast: e.target.checked });
+        this._applyGlobalSettings();
       });
     }
     if (this.ui.audioMuteEl) {
@@ -1225,7 +1300,10 @@ export class Game {
       this.ui.effectsEl.textContent = parts.length > 0 ? parts.join(" · ") : "None";
     }
     if (this.ui.notificationEl) {
-      const show = this.state === GAME_STATES.PLAYING && this.notification.timer > 0;
+      const show =
+        this.state === GAME_STATES.PLAYING &&
+        this.notification.timer > 0 &&
+        this.settingsManager.settings.notifications;
       this.ui.notificationEl.classList.toggle("hidden", !show);
       if (show) {
         this.ui.notificationEl.textContent = this.notification.text;
@@ -1254,7 +1332,15 @@ export class Game {
       this.ui.timerEl.textContent = `${this.timer.toFixed(1)}s`;
     }
     if (this.ui.touchControlsEl) {
-      this.ui.touchControlsEl.classList.toggle("hidden", this.state !== GAME_STATES.PLAYING);
+      const tv = this.settingsManager.settings.touchVisibility;
+      const showTouch =
+        this.state === GAME_STATES.PLAYING && tv !== "HIDDEN";
+      this.ui.touchControlsEl.classList.toggle("hidden", !showTouch);
+      if (tv === "ALWAYS") {
+        this.ui.touchControlsEl.style.display = "flex";
+      } else {
+        this.ui.touchControlsEl.style.display = "";
+      }
     }
     if (this.ui.objectivesEl) {
       const showObj = this.state === GAME_STATES.PLAYING;
@@ -1270,11 +1356,26 @@ export class Game {
     }
     if (this.ui.menuOverlay) {
       const showMenu =
-        this.state === GAME_STATES.MENU && !this.showAchievements && !this.showAudio;
+        this.state === GAME_STATES.MENU &&
+        !this.showAchievements &&
+        !this.showAudio &&
+        !this.showSettings;
       this.ui.menuOverlay.classList.toggle("hidden", !showMenu);
       if (showMenu) {
         this._renderLevelSelect();
       }
+    }
+    if (this.ui.pauseOverlay) {
+      this.ui.pauseOverlay.classList.toggle(
+        "hidden",
+        this.state !== GAME_STATES.PAUSED || this.showSettings || this.showAudio
+      );
+    }
+    if (this.ui.settingsOverlay) {
+      this.ui.settingsOverlay.classList.toggle("hidden", !this.showSettings);
+    }
+    if (this.ui.audioOverlay) {
+      this.ui.audioOverlay.classList.toggle("hidden", !this.showAudio);
     }
     if (this.ui.achievementsOverlay) {
       const showAch = this.state === GAME_STATES.MENU && this.showAchievements;
@@ -1396,6 +1497,23 @@ export class Game {
       card.appendChild(btn);
       container.appendChild(card);
     }
+  }
+
+  _applyGlobalSettings() {
+    const s = this.settingsManager.settings;
+    document.body.classList.toggle("high-contrast", s.highContrast);
+    document.body.classList.toggle("text-large", s.textSize === "LARGE");
+  }
+
+  _syncSettingsUI() {
+    const s = this.settingsManager.settings;
+    if (this.ui.setGraphicsEl) this.ui.setGraphicsEl.value = s.graphicsQuality;
+    if (this.ui.setTouchEl) this.ui.setTouchEl.value = s.touchVisibility;
+    if (this.ui.setTextSizeEl) this.ui.setTextSizeEl.value = s.textSize;
+    if (this.ui.setParticlesEl) this.ui.setParticlesEl.checked = s.particles;
+    if (this.ui.setNotifsEl) this.ui.setNotifsEl.checked = s.notifications;
+    if (this.ui.setReducedMotionEl) this.ui.setReducedMotionEl.checked = s.reducedMotion;
+    if (this.ui.setHighContrastEl) this.ui.setHighContrastEl.checked = s.highContrast;
   }
 
   _syncAudioUI() {

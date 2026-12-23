@@ -101,6 +101,7 @@
           <div class="menu-footer">
             <button id="achievements-btn" class="btn-secondary" type="button">Achievements</button>
             <button id="audio-btn" class="btn-secondary" type="button">Audio</button>
+            <button id="settings-btn" class="btn-secondary" type="button">Settings</button>
           </div>
         </div>
       </section>
@@ -178,7 +179,51 @@
           <div class="menu-actions">
             <button id="resume-btn" class="btn-primary" type="button">Resume</button>
             <button id="restart-btn" class="btn-secondary" type="button">Restart</button>
+            <button id="pause-settings-btn" class="btn-secondary" type="button">Settings</button>
             <button id="pause-menu-btn" class="btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+      <section id="settings-overlay" class="overlay hidden" role="dialog" aria-labelledby="settings-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Workshop Calibration</p>
+          <h2 id="settings-title">Settings</h2>
+          <div class="audio-settings">
+            <label class="audio-row">
+              <span>Graphics Quality</span>
+              <select id="set-graphics" class="settings-select">
+                <option value="LOW">Low</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+              </select>
+            </label>
+            <label class="audio-row">
+              <span>Touch Controls</span>
+              <select id="set-touch" class="settings-select">
+                <option value="AUTO">Auto</option>
+                <option value="ALWAYS">Always Show</option>
+                <option value="HIDDEN">Hidden</option>
+              </select>
+            </label>
+            <label class="audio-row">
+              <span>UI Text Size</span>
+              <select id="set-text-size" class="settings-select">
+                <option value="NORMAL">Normal</option>
+                <option value="LARGE">Large</option>
+              </select>
+            </label>
+            <div class="audio-toggle-row">
+              <label><input id="set-particles" type="checkbox" checked /> Particles</label>
+              <label><input id="set-notifs" type="checkbox" checked /> Notifications</label>
+            </div>
+            <div class="audio-toggle-row">
+              <label><input id="set-reduced-motion" type="checkbox" /> Reduced Motion</label>
+              <label><input id="set-high-contrast" type="checkbox" /> High Contrast</label>
+            </div>
+          </div>
+          <div class="menu-actions" style="margin-top: 14px;">
+            <button id="settings-audio-btn" class="btn-secondary" type="button">Audio Settings</button>
+            <button id="settings-close-btn" class="btn-primary" type="button">Back</button>
           </div>
         </div>
       </section>

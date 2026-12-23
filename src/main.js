@@ -57,6 +57,18 @@ const game = new Game(canvas, {
   pauseMenuBtn: document.getElementById("pause-menu-btn"),
   touchControlsEl: document.getElementById("touch-controls"),
   touchScanBtn: document.getElementById("touch-scan-btn"),
+  settingsBtn: document.getElementById("settings-btn"),
+  pauseSettingsBtn: document.getElementById("pause-settings-btn"),
+  settingsOverlay: document.getElementById("settings-overlay"),
+  settingsAudioBtn: document.getElementById("settings-audio-btn"),
+  settingsCloseBtn: document.getElementById("settings-close-btn"),
+  setGraphicsEl: document.getElementById("set-graphics"),
+  setTouchEl: document.getElementById("set-touch"),
+  setTextSizeEl: document.getElementById("set-text-size"),
+  setParticlesEl: document.getElementById("set-particles"),
+  setNotifsEl: document.getElementById("set-notifs"),
+  setReducedMotionEl: document.getElementById("set-reduced-motion"),
+  setHighContrastEl: document.getElementById("set-high-contrast"),
 });
 
 function resizeCanvas() {
