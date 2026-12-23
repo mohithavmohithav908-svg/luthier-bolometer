@@ -594,48 +594,7 @@ export class Game {
   resize(width, height) {
     this.width = width;
     this.height = height;
-    for (const dyn of this.dynamicObstacles) {
-      dyn.x += dyn.vx * dt;
-      dyn.y += dyn.vy * dt;
-      if (dyn.x <= dyn.minX || dyn.x >= dyn.maxX) {
-        dyn.vx *= -1;
-        dyn.x = Math.min(Math.max(dyn.x, dyn.minX), dyn.maxX);
-      }
-      if (dyn.y <= dyn.minY || dyn.y >= dyn.maxY) {
-        dyn.vy *= -1;
-        dyn.y = Math.min(Math.max(dyn.y, dyn.minY), dyn.maxY);
-      }
-      if (dyn.hitFlash > 0) {
-        dyn.hitFlash = Math.max(0, dyn.hitFlash - dt);
-      }
-      if (resolveCircleRectCollision(this.rig, dyn)) {
-        this.rig.collisionFlash = 0.25;
-        dyn.hitFlash = 0.25;
-        if (this.collisionNotifCooldown <= 0) {
-          this.audio.playCollision();
-          const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
-          this.rig.condition = Math.max(0, this.rig.condition - dmg);
-          this.saveManager.stats.totalCollisions += 1;
-          this.saveManager.stats.totalDamage += dmg;
-          if (dmg > 0) this.runStats.tookDamage = true;
-          this.collisionNotifCooldown = this.collisionCooldownDuration;
-          this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
-          if (this.rig.condition <= 30 && !this.lowConditionWarned) {
-            this.lowConditionWarned = true;
-            this._showNotification("LOW RIG CONDITION! Seek a Repair Kit", "warn", 2.0);
-          }
-          if (this.rig.condition <= 0) {
-            this._triggerGameOver("Rig condition depleted from obstacle impacts.");
-            return;
-          }
-        }
-      }
-    }
-
     this._clampRigToBounds();
-    this._updatePowerUps(dt);
-    this._updateHazards(dt);
-    if (this.state !== GAME_STATES.PLAYING) return;
   }
 
   _clampRigToBounds() {
