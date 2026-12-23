@@ -113,7 +113,22 @@ body {
 }
 
 .hud-temp-item {
-  min-width: 96px;
+  min-width: 132px;
+}
+
+.temp-state-cool {
+  color: #7ec8e3;
+  font-weight: 700;
+}
+
+.temp-state-normal {
+  color: #e59a3c;
+  font-weight: 700;
+}
+
+.temp-state-hot {
+  color: #ff6b4a;
+  font-weight: 700;
 }
 
 .temp-bar-track {

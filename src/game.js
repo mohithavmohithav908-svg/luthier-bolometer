@@ -1,4 +1,5 @@
 import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
+import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
 import { getLevelConfig } from "./levels.js";
 
 export const GAME_STATES = {
@@ -45,8 +46,11 @@ export class Game {
     this.obstacles = [];
 
     // Workshop temperature & player feedback
-    this.elapsedTime = 0;
-    this.workshopTemp = 22.0;
+    this.thermalCycle = new ThermalCycle({
+      baseTemp: this.levelConfig.baseTemp,
+      amplitude: this.levelConfig.tempAmplitude,
+      cycleDuration: (Math.PI * 2) / Math.max(0.1, this.levelConfig.tempSpeed),
+    });
     this.collisionNotifCooldown = 0;
     this.notification = { text: "", type: "info", timer: 0 };
 
@@ -139,8 +143,11 @@ export class Game {
     this.rig.isScanning = false;
     this.rig.collisionFlash = 0;
     this.rig.condition = 100;
-    this.elapsedTime = 0;
-    this.workshopTemp = this.levelConfig.baseTemp;
+    this.thermalCycle.reset({
+      baseTemp: this.levelConfig.baseTemp,
+      amplitude: this.levelConfig.tempAmplitude,
+      cycleDuration: (Math.PI * 2) / Math.max(0.1, this.levelConfig.tempSpeed),
+    });
     this.collisionNotifCooldown = 0;
     this.notification = { text: "", type: "info", timer: 0 };
     this.heatSources = this.levelConfig.heatSources;
@@ -197,10 +204,7 @@ export class Game {
     }
 
     this.timer = Math.max(0, this.timer - dt);
-    this.elapsedTime += dt;
-    this.workshopTemp =
-      this.levelConfig.baseTemp +
-      Math.sin(this.elapsedTime * this.levelConfig.tempSpeed) * this.levelConfig.tempAmplitude;
+    this.thermalCycle.update(dt);
 
     if (this.notification.timer > 0) {
       this.notification.timer = Math.max(0, this.notification.timer - dt);
@@ -300,7 +304,8 @@ export class Game {
       const blocked = this._isLineBlockedByObstacle(this.rig.x, this.rig.y, source.x, source.y);
 
       if (inCone && !blocked) {
-        source.progress = Math.min(1, source.progress + dt * 1.15);
+        const rate = 1.15 * this.thermalCycle.scanRateMultiplier;
+        source.progress = Math.min(1, source.progress + dt * rate);
         if (source.progress >= 1) {
           source.detected = true;
           source.pulse = 0;
@@ -324,12 +329,26 @@ export class Game {
 
   render(ctx) {
     this._renderWorkshopBench(ctx);
+    this._renderTemperatureAtmosphere(ctx);
     this._renderObstacles(ctx);
     this._renderHeatSources(ctx);
     this._renderBolometerRig(ctx);
     if (this.state === GAME_STATES.PLAYING) {
       this._renderAimReticle(ctx);
     }
+  }
+
+  _renderTemperatureAtmosphere(ctx) {
+    const state = this.thermalCycle.state;
+    if (state === TEMPERATURE_STATES.NORMAL) return;
+
+    ctx.save();
+    ctx.fillStyle =
+      state === TEMPERATURE_STATES.COOL
+        ? "rgba(90, 165, 225, 0.08)"
+        : "rgba(255, 95, 45, 0.09)";
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
   }
 
   _renderObstacles(ctx) {
@@ -517,15 +536,23 @@ export class Game {
       this.ui.conditionEl.classList.toggle("hud-condition-warn", cond <= 50);
     }
     if (this.ui.tempValueEl && this.ui.tempBarEl) {
-      this.ui.tempValueEl.textContent = `${this.workshopTemp.toFixed(1)}°C`;
-      const pct = Math.min(100, Math.max(5, ((this.workshopTemp - 14) / 18) * 100));
+      const temp = this.thermalCycle.temperature;
+      const tempState = this.thermalCycle.state;
+      this.ui.tempValueEl.textContent = `${temp.toFixed(1)}°C`;
+
+      if (this.ui.tempStateEl) {
+        this.ui.tempStateEl.textContent = tempState;
+        this.ui.tempStateEl.className = `temp-state-${tempState.toLowerCase()}`;
+      }
+
+      const pct = Math.min(100, Math.max(8, this.thermalCycle.normalized * 100));
       this.ui.tempBarEl.style.width = `${pct.toFixed(0)}%`;
-      if (this.workshopTemp >= 26) {
+      if (tempState === TEMPERATURE_STATES.HOT) {
         this.ui.tempBarEl.style.backgroundColor = "#ff6b4a";
-      } else if (this.workshopTemp >= 23) {
-        this.ui.tempBarEl.style.backgroundColor = "#ffbe66";
-      } else {
+      } else if (tempState === TEMPERATURE_STATES.COOL) {
         this.ui.tempBarEl.style.backgroundColor = "#7ec8e3";
+      } else {
+        this.ui.tempBarEl.style.backgroundColor = "#e59a3c";
       }
     }
     if (this.ui.notificationEl) {

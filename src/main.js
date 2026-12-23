@@ -8,6 +8,7 @@ const game = new Game(canvas, {
   sourcesEl: document.getElementById("hud-sources"),
   conditionEl: document.getElementById("hud-condition"),
   tempValueEl: document.getElementById("hud-temp-value"),
+  tempStateEl: document.getElementById("hud-temp-state"),
   tempBarEl: document.getElementById("hud-temp-bar"),
   notificationEl: document.getElementById("hud-notification"),
   levelEl: document.getElementById("hud-level"),
