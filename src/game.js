@@ -30,7 +30,16 @@ export class Game {
     this.achievements = new AchievementManager();
     this.audio = new AudioManager();
     this.showAchievements = false;
-    this.showAudio = false;
+    this.prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    this.ambientDust = Array.from({ length: 24 }, () => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      r: 1 + Math.random() * 1.6,
+      vx: 8 + Math.random() * 12,
+      vy: -4 + Math.random() * 8,
+      alpha: 0.08 + Math.random() * 0.14,
+    }));
     this.runStats = {
       powerUpsCollected: 0,
       tookDamage: false,
@@ -169,7 +178,16 @@ export class Game {
     if (this.ui.audioCloseBtn) {
       this.ui.audioCloseBtn.addEventListener("click", () => {
         this.audio.playClick();
-        this.showAudio = false;
+        this.prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    this.ambientDust = Array.from({ length: 24 }, () => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      r: 1 + Math.random() * 1.6,
+      vx: 8 + Math.random() * 12,
+      vy: -4 + Math.random() * 8,
+      alpha: 0.08 + Math.random() * 0.14,
+    }));
         this._syncUI();
       });
     }
@@ -492,8 +510,15 @@ export class Game {
 
     this.rig.x += this.rig.vx * dt;
     this.rig.y += this.rig.vy * dt;
-    if (Math.hypot(this.rig.vx, this.rig.vy) > 40) {
+    const speed = Math.hypot(this.rig.vx, this.rig.vy);
+    if (speed > 40) {
       this.audio.playFootstep();
+    }
+    if (!this.prefersReducedMotion) {
+      for (const mote of this.ambientDust) {
+        mote.x = (mote.x + mote.vx * dt) % this.width;
+        mote.y = (mote.y + mote.vy * dt + this.height) % this.height;
+      }
     }
 
     if (this.rig.collisionFlash > 0) {
@@ -814,6 +839,7 @@ export class Game {
   render(ctx) {
     this._renderWorkshopBench(ctx);
     this._renderTemperatureAtmosphere(ctx);
+    this._renderAmbientDust(ctx);
     this._renderHazards(ctx);
     this._renderPowerUps(ctx);
     this._renderObstacles(ctx);
@@ -829,6 +855,18 @@ export class Game {
     if (this.state === GAME_STATES.PLAYING) {
       this._renderAimReticle(ctx);
     }
+  }
+
+  _renderAmbientDust(ctx) {
+    if (this.prefersReducedMotion) return;
+    ctx.save();
+    for (const mote of this.ambientDust) {
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 224, 175, ${mote.alpha})`;
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _renderHazards(ctx) {
@@ -918,7 +956,8 @@ export class Game {
   _renderHeatSources(ctx) {
     for (const source of this.heatSources) {
       if (source.detected) {
-        const glowRadius = source.radius + 14 + Math.sin(source.pulse) * 3;
+        const intensity = source.intensity ?? 0.85;
+        const glowRadius = source.radius + 10 + intensity * 10 + Math.sin(source.pulse) * 3;
         const grad = ctx.createRadialGradient(
           source.x,
           source.y,
@@ -927,8 +966,8 @@ export class Game {
           source.y,
           glowRadius
         );
-        grad.addColorStop(0, "rgba(255, 224, 150, 0.95)");
-        grad.addColorStop(0.45, "rgba(255, 136, 48, 0.65)");
+        grad.addColorStop(0, "rgba(255, 240, 195, 0.95)");
+        grad.addColorStop(0.45, source.glowColor || "rgba(255, 136, 48, 0.65)");
         grad.addColorStop(1, "rgba(229, 90, 28, 0)");
 
         ctx.beginPath();
@@ -1017,6 +1056,16 @@ export class Game {
       ? "rgba(255, 190, 102, 0.28)"
       : "rgba(229, 154, 60, 0.16)";
     ctx.fill();
+
+    if (isScanning) {
+      ctx.beginPath();
+      ctx.arc(0, 0, this.scanRange, -this.scanHalfAngle, this.scanHalfAngle);
+      ctx.strokeStyle = "rgba(255, 190, 102, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Rig chassis
     ctx.beginPath();
