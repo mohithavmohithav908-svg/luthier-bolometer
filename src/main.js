@@ -13,6 +13,7 @@ const game = new Game(canvas, {
   tempValueEl: document.getElementById("hud-temp-value"),
   tempStateEl: document.getElementById("hud-temp-state"),
   tempBarEl: document.getElementById("hud-temp-bar"),
+  effectsEl: document.getElementById("hud-effects"),
   notificationEl: document.getElementById("hud-notification"),
   levelEl: document.getElementById("hud-level"),
   difficultyEl: document.getElementById("hud-difficulty"),

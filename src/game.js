@@ -60,6 +60,8 @@ export class Game {
     this.obstacles = [];
     this.dynamicObstacles = [];
     this.hazards = [];
+    this.powerUps = [];
+    this.activeEffects = { stabilizer: 0, booster: 0 };
     this.hazardScanMultiplier = 1.0;
     this.inSteamZone = false;
     this.hazardNotifCooldown = 0;
@@ -277,6 +279,8 @@ export class Game {
     this.obstacles = this.levelConfig.obstacles;
     this.dynamicObstacles = this.levelConfig.dynamicObstacles || [];
     this.hazards = this.levelConfig.hazards || [];
+    this.powerUps = this.levelConfig.powerUps || [];
+    this.activeEffects = { stabilizer: 0, booster: 0 };
     this.hazardScanMultiplier = 1.0;
     this.inSteamZone = false;
     this.hazardNotifCooldown = 0;
@@ -346,6 +350,7 @@ export class Game {
     }
 
     this._clampRigToBounds();
+    this._updatePowerUps(dt);
     this._updateHazards(dt);
     if (this.state !== GAME_STATES.PLAYING) return;
   }
@@ -454,6 +459,7 @@ export class Game {
     }
 
     this._clampRigToBounds();
+    this._updatePowerUps(dt);
     this._updateHazards(dt);
     if (this.state !== GAME_STATES.PLAYING) return;
 
@@ -533,11 +539,17 @@ export class Game {
       const blocked = this._isLineBlockedByObstacle(this.rig.x, this.rig.y, source.x, source.y);
 
       if (inCone && !blocked) {
+        const tempMult =
+          this.activeEffects.stabilizer > 0
+            ? Math.max(1.0, this.thermalCycle.scanRateMultiplier)
+            : this.thermalCycle.scanRateMultiplier;
+        const boosterMult = this.activeEffects.booster > 0 ? 1.4 : 1.0;
         const rate =
           (source.scanSpeed ?? 1.15) *
           this.difficultyConfig.scanSensitivity *
-          this.thermalCycle.scanRateMultiplier *
-          this.hazardScanMultiplier;
+          tempMult *
+          this.hazardScanMultiplier *
+          boosterMult;
         source.progress = Math.min(1, source.progress + dt * rate);
         if (source.progress >= 1) {
           source.detected = true;
@@ -565,6 +577,36 @@ export class Game {
       const nextState =
         this.level < 2 ? GAME_STATES.LEVEL_COMPLETE : GAME_STATES.CAMPAIGN_COMPLETE;
       this._setState(nextState);
+    }
+  }
+
+  _updatePowerUps(dt) {
+    if (this.activeEffects.stabilizer > 0) {
+      this.activeEffects.stabilizer = Math.max(0, this.activeEffects.stabilizer - dt);
+    }
+    if (this.activeEffects.booster > 0) {
+      this.activeEffects.booster = Math.max(0, this.activeEffects.booster - dt);
+    }
+
+    for (const item of this.powerUps) {
+      if (item.collected) continue;
+      const dist = Math.hypot(this.rig.x - item.x, this.rig.y - item.y);
+      if (dist <= this.rig.radius + item.radius) {
+        item.collected = true;
+        if (item.type === "ENERGY_CELL") {
+          this.rig.energy = Math.min(this.rig.maxEnergy, this.rig.energy + item.amount);
+          this._showNotification(`ENERGY CELL! (+${item.amount}% Energy)`, "success", 1.8);
+        } else if (item.type === "REPAIR_KIT") {
+          this.rig.condition = Math.min(100, this.rig.condition + item.amount);
+          this._showNotification(`REPAIR KIT! (+${item.amount}% Rig)`, "success", 1.8);
+        } else if (item.type === "THERMAL_STABILIZER") {
+          this.activeEffects.stabilizer = item.duration;
+          this._showNotification(`THERMAL STABILIZER! (${item.duration}s)`, "success", 1.8);
+        } else if (item.type === "SCANNER_BOOSTER") {
+          this.activeEffects.booster = item.duration;
+          this._showNotification(`SCANNER BOOSTER! (${item.duration}s)`, "success", 1.8);
+        }
+      }
     }
   }
 
@@ -621,6 +663,7 @@ export class Game {
     this._renderWorkshopBench(ctx);
     this._renderTemperatureAtmosphere(ctx);
     this._renderHazards(ctx);
+    this._renderPowerUps(ctx);
     this._renderObstacles(ctx);
     this._renderDynamicObstacles(ctx);
     this._renderHeatSources(ctx);
@@ -683,6 +726,27 @@ export class Game {
         : "rgba(255, 95, 45, 0.09)";
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
+  }
+
+  _renderPowerUps(ctx) {
+    for (const item of this.powerUps) {
+      if (item.collected) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(24, 18, 15, 0.85)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = item.color;
+      ctx.stroke();
+
+      ctx.fillStyle = item.color;
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.symbol, item.x, item.y + 0.5);
+      ctx.restore();
+    }
   }
 
   _renderObstacles(ctx) {
@@ -898,6 +962,16 @@ export class Game {
       } else {
         this.ui.tempBarEl.style.backgroundColor = "#e59a3c";
       }
+    }
+    if (this.ui.effectsEl) {
+      const parts = [];
+      if (this.activeEffects.stabilizer > 0) {
+        parts.push(`Stab ${this.activeEffects.stabilizer.toFixed(1)}s`);
+      }
+      if (this.activeEffects.booster > 0) {
+        parts.push(`Boost ${this.activeEffects.booster.toFixed(1)}s`);
+      }
+      this.ui.effectsEl.textContent = parts.length > 0 ? parts.join(" · ") : "None";
     }
     if (this.ui.notificationEl) {
       const show = this.state === GAME_STATES.PLAYING && this.notification.timer > 0;

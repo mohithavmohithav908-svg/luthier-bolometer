@@ -30,6 +30,47 @@ export const HEAT_SOURCE_TYPES = {
   },
 };
 
+export const POWERUP_TYPES = {
+  ENERGY_CELL: {
+    type: "ENERGY_CELL",
+    label: "Energy Cell",
+    color: "#7ec8e3",
+    symbol: "E",
+    amount: 40,
+  },
+  REPAIR_KIT: {
+    type: "REPAIR_KIT",
+    label: "Repair Kit",
+    color: "#9be07b",
+    symbol: "+",
+    amount: 30,
+  },
+  THERMAL_STABILIZER: {
+    type: "THERMAL_STABILIZER",
+    label: "Thermal Stabilizer",
+    color: "#ffd166",
+    symbol: "T",
+    duration: 8.0,
+  },
+  SCANNER_BOOSTER: {
+    type: "SCANNER_BOOSTER",
+    label: "Scanner Booster",
+    color: "#ff9f43",
+    symbol: "S",
+    duration: 8.0,
+  },
+};
+
+function createPowerUp(x, y, typeConfig) {
+  return {
+    x,
+    y,
+    radius: 13,
+    collected: false,
+    ...typeConfig,
+  };
+}
+
 export const DIFFICULTY_SETTINGS = {
   EASY: {
     id: "EASY",
@@ -148,6 +189,12 @@ export function getLevelConfig(levelNumber, width, height) {
         { x: w * 0.56, y: h * 0.22, radius: 46, type: "ELECTRICAL", label: "Electrical Interference" },
         { x: w * 0.78, y: h * 0.72, radius: 48, type: "STEAM", label: "Steam Vent" },
       ],
+      powerUps: [
+        createPowerUp(w * 0.14, h * 0.24, POWERUP_TYPES.ENERGY_CELL),
+        createPowerUp(w * 0.88, h * 0.48, POWERUP_TYPES.REPAIR_KIT),
+        createPowerUp(w * 0.5, h * 0.84, POWERUP_TYPES.THERMAL_STABILIZER),
+        createPowerUp(w * 0.62, h * 0.16, POWERUP_TYPES.SCANNER_BOOSTER),
+      ],
     };
   }
 
@@ -197,6 +244,11 @@ export function getLevelConfig(levelNumber, width, height) {
     hazards: [
       { x: w * 0.22, y: h * 0.56, radius: 42, type: "STEAM", label: "Dust Cloud" },
       { x: w * 0.76, y: h * 0.32, radius: 42, type: "HOT_SURFACE", label: "Warm Glue Pot" },
+    ],
+    powerUps: [
+      createPowerUp(w * 0.16, h * 0.32, POWERUP_TYPES.ENERGY_CELL),
+      createPowerUp(w * 0.82, h * 0.66, POWERUP_TYPES.REPAIR_KIT),
+      createPowerUp(w * 0.5, h * 0.2, POWERUP_TYPES.SCANNER_BOOSTER),
     ],
   };
 }
