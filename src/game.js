@@ -2,6 +2,7 @@ import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/col
 import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
 import { ProgressionManager } from "./systems/progression.js";
 import { AchievementManager, ACHIEVEMENTS } from "./systems/achievements.js";
+import { AudioManager } from "./systems/audio.js";
 import { getLevelConfig, DIFFICULTY_SETTINGS } from "./levels.js";
 
 export const GAME_STATES = {
@@ -27,7 +28,9 @@ export class Game {
     this.state = GAME_STATES.MENU;
     this.progression = new ProgressionManager(2);
     this.achievements = new AchievementManager();
+    this.audio = new AudioManager();
     this.showAchievements = false;
+    this.showAudio = false;
     this.runStats = {
       powerUpsCollected: 0,
       tookDamage: false,
@@ -150,8 +153,54 @@ export class Game {
     }
     if (this.ui.achievementsCloseBtn) {
       this.ui.achievementsCloseBtn.addEventListener("click", () => {
+        this.audio.playClick();
         this.showAchievements = false;
         this._syncUI();
+      });
+    }
+    if (this.ui.audioBtn) {
+      this.ui.audioBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showAudio = true;
+        this._syncAudioUI();
+        this._syncUI();
+      });
+    }
+    if (this.ui.audioCloseBtn) {
+      this.ui.audioCloseBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showAudio = false;
+        this._syncUI();
+      });
+    }
+    if (this.ui.audioMasterEl) {
+      this.ui.audioMasterEl.addEventListener("input", (e) => {
+        this.audio.updateSettings({ masterVolume: parseFloat(e.target.value) });
+      });
+    }
+    if (this.ui.audioMusicEl) {
+      this.ui.audioMusicEl.addEventListener("input", (e) => {
+        this.audio.updateSettings({ musicVolume: parseFloat(e.target.value) });
+      });
+    }
+    if (this.ui.audioSfxEl) {
+      this.ui.audioSfxEl.addEventListener("input", (e) => {
+        this.audio.updateSettings({ sfxVolume: parseFloat(e.target.value) });
+      });
+    }
+    if (this.ui.audioMuteEl) {
+      this.ui.audioMuteEl.addEventListener("change", (e) => {
+        this.audio.updateSettings({ muted: e.target.checked });
+      });
+    }
+    if (this.ui.audioMusicOnEl) {
+      this.ui.audioMusicOnEl.addEventListener("change", (e) => {
+        this.audio.updateSettings({ musicEnabled: e.target.checked });
+      });
+    }
+    if (this.ui.audioSfxOnEl) {
+      this.ui.audioSfxOnEl.addEventListener("change", (e) => {
+        this.audio.updateSettings({ sfxEnabled: e.target.checked });
       });
     }
     if (this.ui.difficultyGroup) {
@@ -194,6 +243,13 @@ export class Game {
     if (this.state === nextState) return;
     this.state = nextState;
     this._clearInput();
+    if (nextState === GAME_STATES.PLAYING) {
+      this.audio.resumeMusic();
+    } else if (nextState === GAME_STATES.PAUSED) {
+      this.audio.pauseMusic();
+    } else {
+      this.audio.stopMusic();
+    }
     this._syncUI();
   }
 
@@ -367,6 +423,7 @@ export class Game {
         this.rig.collisionFlash = 0.25;
         dyn.hitFlash = 0.25;
         if (this.collisionNotifCooldown <= 0) {
+          this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
           if (dmg > 0) this.runStats.tookDamage = true;
@@ -435,6 +492,9 @@ export class Game {
 
     this.rig.x += this.rig.vx * dt;
     this.rig.y += this.rig.vy * dt;
+    if (Math.hypot(this.rig.vx, this.rig.vy) > 40) {
+      this.audio.playFootstep();
+    }
 
     if (this.rig.collisionFlash > 0) {
       this.rig.collisionFlash = Math.max(0, this.rig.collisionFlash - dt);
@@ -448,6 +508,7 @@ export class Game {
         this.rig.collisionFlash = 0.25;
         obs.hitFlash = 0.25;
         if (this.collisionNotifCooldown <= 0) {
+          this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
           if (dmg > 0) this.runStats.tookDamage = true;
@@ -479,6 +540,7 @@ export class Game {
         this.rig.collisionFlash = 0.25;
         dyn.hitFlash = 0.25;
         if (this.collisionNotifCooldown <= 0) {
+          this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
           if (dmg > 0) this.runStats.tookDamage = true;
@@ -504,7 +566,11 @@ export class Game {
       this.rig.angle = Math.atan2(dy, dx);
     }
 
+    const wasScanning = this.rig.isScanning;
     this.rig.isScanning = this.input.mouse.isDown && this.rig.energy > 0;
+    if (this.rig.isScanning && !wasScanning) {
+      this.audio.playScanStart();
+    }
     if (this.rig.isScanning) {
       const drain = this.rig.energyDrainRate * this.difficultyConfig.energyDrainMultiplier;
       this.rig.energy = Math.max(0, this.rig.energy - drain * dt);
@@ -534,6 +600,7 @@ export class Game {
 
   _triggerGameOver(reason) {
     this.gameOverReason = reason;
+    this.audio.playGameOver();
     this._setState(GAME_STATES.GAME_OVER);
   }
 
@@ -591,7 +658,9 @@ export class Game {
           source.pulse = 0;
           const reward = source.scoreReward ?? 100;
           this.score += reward;
+          this.audio.playDetect();
           if (this.achievements.unlock("FIRST_DETECTION")) {
+            this.audio.playAchievement();
             this._showNotification("ACHIEVEMENT: First Detection!", "success", 2.4);
           } else {
             this._showNotification(
@@ -670,6 +739,7 @@ export class Game {
       const dist = Math.hypot(this.rig.x - item.x, this.rig.y - item.y);
       if (dist <= this.rig.radius + item.radius) {
         item.collected = true;
+        this.audio.playPowerUp();
         this.runStats.powerUpsCollected += 1;
         if (this.achievements.unlock("COLLECTOR")) {
           this._showNotification("ACHIEVEMENT: Collector!", "success", 2.4);
@@ -1097,7 +1167,8 @@ export class Game {
       }
     }
     if (this.ui.menuOverlay) {
-      const showMenu = this.state === GAME_STATES.MENU && !this.showAchievements;
+      const showMenu =
+        this.state === GAME_STATES.MENU && !this.showAchievements && !this.showAudio;
       this.ui.menuOverlay.classList.toggle("hidden", !showMenu);
       if (showMenu) {
         this._renderLevelSelect();
@@ -1109,6 +1180,10 @@ export class Game {
       if (showAch) {
         this._renderAchievements();
       }
+    }
+    if (this.ui.audioOverlay) {
+      const showAud = this.state === GAME_STATES.MENU && this.showAudio;
+      this.ui.audioOverlay.classList.toggle("hidden", !showAud);
     }
     if (this.ui.pauseBtn) {
       this.ui.pauseBtn.disabled =
@@ -1219,6 +1294,16 @@ export class Game {
       card.appendChild(btn);
       container.appendChild(card);
     }
+  }
+
+  _syncAudioUI() {
+    const s = this.audio.settings;
+    if (this.ui.audioMasterEl) this.ui.audioMasterEl.value = String(s.masterVolume);
+    if (this.ui.audioMusicEl) this.ui.audioMusicEl.value = String(s.musicVolume);
+    if (this.ui.audioSfxEl) this.ui.audioSfxEl.value = String(s.sfxVolume);
+    if (this.ui.audioMuteEl) this.ui.audioMuteEl.checked = s.muted;
+    if (this.ui.audioMusicOnEl) this.ui.audioMusicOnEl.checked = s.musicEnabled;
+    if (this.ui.audioSfxOnEl) this.ui.audioSfxOnEl.checked = s.sfxEnabled;
   }
 
   _renderAchievements() {

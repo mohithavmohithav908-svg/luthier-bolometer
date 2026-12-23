@@ -485,6 +485,38 @@ body {
   margin-top: 14px;
   display: flex;
   justify-content: center;
+  gap: 10px;
+}
+
+.audio-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  margin-top: 10px;
+}
+
+.audio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.audio-row input[type="range"] {
+  width: 150px;
+  accent-color: var(--amber);
+}
+
+.audio-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding-top: 4px;
 }
 
 .achievements-list {
