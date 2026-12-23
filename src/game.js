@@ -9,6 +9,7 @@ export const GAME_STATES = {
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
+  CAMPAIGN_COMPLETE: "CAMPAIGN_COMPLETE",
   WIN: "WIN",
   LOSE: "LOSE",
   GAME_OVER: "GAME_OVER",
@@ -101,10 +102,19 @@ export class Game {
       this.ui.retryBtn.addEventListener("click", () => this.startGame(this.level));
     }
     if (this.ui.gameOverMenuBtn) {
-      this.ui.gameOverMenuBtn.addEventListener("click", () => {
-        this.state = GAME_STATES.MENU;
-        this._syncUI();
-      });
+      this.ui.gameOverMenuBtn.addEventListener("click", () => this._setState(GAME_STATES.MENU));
+    }
+    if (this.ui.pauseBtn) {
+      this.ui.pauseBtn.addEventListener("click", () => this.togglePause());
+    }
+    if (this.ui.resumeBtn) {
+      this.ui.resumeBtn.addEventListener("click", () => this.resumeGame());
+    }
+    if (this.ui.restartBtn) {
+      this.ui.restartBtn.addEventListener("click", () => this.restartLevel());
+    }
+    if (this.ui.pauseMenuBtn) {
+      this.ui.pauseMenuBtn.addEventListener("click", () => this._setState(GAME_STATES.MENU));
     }
 
     window.addEventListener("keydown", this._onKeyDown);
@@ -124,12 +134,60 @@ export class Game {
     this.canvas.removeEventListener("mouseleave", this._onMouseLeave);
   }
 
+  _clearInput() {
+    this.input.keys.clear();
+    this.input.mouse.isDown = false;
+    this.rig.vx = 0;
+    this.rig.vy = 0;
+    this.rig.isScanning = false;
+  }
+
+  _setState(nextState) {
+    if (this.state === nextState) return;
+    this.state = nextState;
+    this._clearInput();
+    this._syncUI();
+  }
+
+  pauseGame() {
+    if (this.state === GAME_STATES.PLAYING) {
+      this._setState(GAME_STATES.PAUSED);
+    }
+  }
+
+  resumeGame() {
+    if (this.state === GAME_STATES.PAUSED) {
+      this._setState(GAME_STATES.PLAYING);
+    }
+  }
+
+  togglePause() {
+    if (this.state === GAME_STATES.PLAYING) {
+      this.pauseGame();
+    } else if (this.state === GAME_STATES.PAUSED) {
+      this.resumeGame();
+    }
+  }
+
+  restartLevel() {
+    this.startGame(this.level);
+  }
+
   _handleKeyDown(e) {
     const key = e.key.toLowerCase();
+    if (key === "escape" && !e.repeat) {
+      this.togglePause();
+      return;
+    }
+    if (key === "r" && !e.repeat && (this.state === GAME_STATES.PLAYING || this.state === GAME_STATES.PAUSED)) {
+      this.restartLevel();
+      return;
+    }
+    if (this.state !== GAME_STATES.PLAYING) {
+      return;
+    }
     if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
-      if (this.state === GAME_STATES.PLAYING) {
-        e.preventDefault();
-      }
+      e.preventDefault();
     }
     this.input.keys.add(key);
   }
@@ -311,10 +369,7 @@ export class Game {
 
   _triggerGameOver(reason) {
     this.gameOverReason = reason;
-    this.state = GAME_STATES.GAME_OVER;
-    this.rig.isScanning = false;
-    this.input.mouse.isDown = false;
-    this._syncUI();
+    this._setState(GAME_STATES.GAME_OVER);
   }
 
   _updateThermalScanning(dt) {
@@ -365,9 +420,9 @@ export class Game {
   _checkLevelComplete() {
     if (this.heatSources.length > 0 && this.heatSources.every((s) => s.detected)) {
       this.progression.completeLevel(this.level);
-      this.state = this.level < 2 ? GAME_STATES.LEVEL_COMPLETE : GAME_STATES.WIN;
-      this.rig.isScanning = false;
-      this.input.mouse.isDown = false;
+      const nextState =
+        this.level < 2 ? GAME_STATES.LEVEL_COMPLETE : GAME_STATES.CAMPAIGN_COMPLETE;
+      this._setState(nextState);
     }
   }
 
@@ -633,14 +688,24 @@ export class Game {
         this._renderLevelSelect();
       }
     }
+    if (this.ui.pauseBtn) {
+      this.ui.pauseBtn.disabled =
+        this.state !== GAME_STATES.PLAYING && this.state !== GAME_STATES.PAUSED;
+      this.ui.pauseBtn.textContent = this.state === GAME_STATES.PAUSED ? "Resume" : "Pause";
+    }
+    if (this.ui.pauseOverlay) {
+      this.ui.pauseOverlay.classList.toggle("hidden", this.state !== GAME_STATES.PAUSED);
+    }
     if (this.ui.levelCompleteOverlay) {
       const showComplete =
-        this.state === GAME_STATES.LEVEL_COMPLETE || this.state === GAME_STATES.WIN;
+        this.state === GAME_STATES.LEVEL_COMPLETE ||
+        this.state === GAME_STATES.CAMPAIGN_COMPLETE ||
+        this.state === GAME_STATES.WIN;
       this.ui.levelCompleteOverlay.classList.toggle("hidden", !showComplete);
       if (showComplete) {
         if (this.ui.completeTitleEl) {
           this.ui.completeTitleEl.textContent =
-            this.state === GAME_STATES.WIN
+            this.state === GAME_STATES.CAMPAIGN_COMPLETE || this.state === GAME_STATES.WIN
               ? "All Workshops Mapped!"
               : `Level ${this.level} Complete!`;
         }
@@ -651,7 +716,7 @@ export class Game {
           const detected = this.heatSources.filter((s) => s.detected).length;
           const total = this.heatSources.length;
           const msg =
-            this.state === GAME_STATES.WIN
+            this.state === GAME_STATES.CAMPAIGN_COMPLETE || this.state === GAME_STATES.WIN
               ? "Campaign complete! Every workshop bench has been mapped."
               : `Level ${this.level} (${this.levelConfig.name}) cleared — ${detected}/${total} heat sources mapped.`;
           this.ui.completeDetailsEl.textContent = msg;

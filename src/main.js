@@ -27,6 +27,11 @@ const game = new Game(canvas, {
   gameOverScoreEl: document.getElementById("gameover-score"),
   retryBtn: document.getElementById("retry-btn"),
   gameOverMenuBtn: document.getElementById("gameover-menu-btn"),
+  pauseBtn: document.getElementById("pause-btn"),
+  pauseOverlay: document.getElementById("pause-overlay"),
+  resumeBtn: document.getElementById("resume-btn"),
+  restartBtn: document.getElementById("restart-btn"),
+  pauseMenuBtn: document.getElementById("pause-menu-btn"),
 });
 
 function resizeCanvas() {

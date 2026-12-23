@@ -44,6 +44,7 @@
           <span class="hud-label">Timer</span>
           <span id="hud-timer" class="hud-value">60.0s</span>
         </div>
+        <button id="pause-btn" class="btn-hud-pause" type="button" aria-label="Pause game">Pause</button>
       </div>
     </header>
 
@@ -85,6 +86,18 @@
           <div class="menu-actions">
             <button id="retry-btn" class="btn-primary" type="button">Retry Level</button>
             <button id="gameover-menu-btn" class="btn-secondary" type="button">Level Select</button>
+          </div>
+        </div>
+      </section>
+      <section id="pause-overlay" class="overlay hidden" role="dialog" aria-labelledby="pause-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Workshop Paused</p>
+          <h2 id="pause-title">Paused</h2>
+          <p class="overlay-copy">Press Escape or Resume to continue mapping.</p>
+          <div class="menu-actions">
+            <button id="resume-btn" class="btn-primary" type="button">Resume</button>
+            <button id="restart-btn" class="btn-secondary" type="button">Restart</button>
+            <button id="pause-menu-btn" class="btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
       </section>
