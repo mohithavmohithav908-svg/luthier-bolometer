@@ -75,12 +75,13 @@ export const DIFFICULTY_SETTINGS = {
   EASY: {
     id: "EASY",
     label: "EASY",
-    description: "Relaxed scanning, faster energy regen, and lower collision damage.",
+    description: "Relaxed scanning, extra time, faster energy regen, and lower damage.",
     scanSensitivity: 1.25,
     energyDrainMultiplier: 0.75,
     energyRegenMultiplier: 1.3,
     damageMultiplier: 0.5,
     tempAmplitudeMultiplier: 0.75,
+    timeMultiplier: 1.15,
   },
   NORMAL: {
     id: "NORMAL",
@@ -91,16 +92,18 @@ export const DIFFICULTY_SETTINGS = {
     energyRegenMultiplier: 1.0,
     damageMultiplier: 1.0,
     tempAmplitudeMultiplier: 1.0,
+    timeMultiplier: 1.0,
   },
   HARD: {
     id: "HARD",
     label: "HARD",
-    description: "Tighter energy budget, stronger temperature swings, and higher damage.",
-    scanSensitivity: 0.82,
-    energyDrainMultiplier: 1.25,
+    description: "Tighter timer and energy budget, stronger temp swings, and higher damage.",
+    scanSensitivity: 0.85,
+    energyDrainMultiplier: 1.2,
     energyRegenMultiplier: 0.85,
-    damageMultiplier: 1.5,
-    tempAmplitudeMultiplier: 1.25,
+    damageMultiplier: 1.35,
+    tempAmplitudeMultiplier: 1.2,
+    timeMultiplier: 0.88,
   },
 };
 

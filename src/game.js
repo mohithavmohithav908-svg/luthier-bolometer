@@ -59,7 +59,8 @@ export class Game {
     this.level = 1;
     this.levelConfig = getLevelConfig(1, this.width, this.height);
     this.score = 0;
-    this.timer = this.levelConfig.timer;
+    this.timer = Math.round(this.levelConfig.timer * (this.difficultyConfig.timeMultiplier ?? 1));
+    this.lowConditionWarned = false;
 
     // Controllable bolometer rig state
     this.rig = {
@@ -518,7 +519,8 @@ export class Game {
     this.difficultyConfig = DIFFICULTY_SETTINGS[this.difficulty] || DIFFICULTY_SETTINGS.NORMAL;
     this.levelConfig = getLevelConfig(levelNumber, this.width, this.height);
     this.score = 0;
-    this.timer = this.levelConfig.timer;
+    this.timer = Math.round(this.levelConfig.timer * (this.difficultyConfig.timeMultiplier ?? 1));
+    this.lowConditionWarned = false;
     this.state = GAME_STATES.PLAYING;
     this.rig.x = this.width * 0.5;
     this.rig.y = this.height * 0.5;
@@ -618,6 +620,10 @@ export class Game {
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
+          if (this.rig.condition <= 30 && !this.lowConditionWarned) {
+            this.lowConditionWarned = true;
+            this._showNotification("LOW RIG CONDITION! Seek a Repair Kit", "warn", 2.0);
+          }
           if (this.rig.condition <= 0) {
             this._triggerGameOver("Rig condition depleted from obstacle impacts.");
             return;
@@ -713,6 +719,10 @@ export class Game {
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
+          if (this.rig.condition <= 30 && !this.lowConditionWarned) {
+            this.lowConditionWarned = true;
+            this._showNotification("LOW RIG CONDITION! Seek a Repair Kit", "warn", 2.0);
+          }
           if (this.rig.condition <= 0) {
             this._triggerGameOver("Rig condition depleted from obstacle impacts.");
             return;
@@ -747,6 +757,10 @@ export class Game {
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
+          if (this.rig.condition <= 30 && !this.lowConditionWarned) {
+            this.lowConditionWarned = true;
+            this._showNotification("LOW RIG CONDITION! Seek a Repair Kit", "warn", 2.0);
+          }
           if (this.rig.condition <= 0) {
             this._triggerGameOver("Rig condition depleted from obstacle impacts.");
             return;
@@ -780,6 +794,7 @@ export class Game {
       if (this.rig.energy <= 0) {
         this.rig.isScanning = false;
         this.runStats.exhaustedEnergy = true;
+        this._showNotification("SCANNER ENERGY DEPLETED! Recharging...", "warn", 1.5);
       }
     } else if (this.rig.energy < this.rig.maxEnergy) {
       if (this.rig.energyRegenTimer > 0) {
@@ -987,6 +1002,10 @@ export class Game {
           if (this.hazardNotifCooldown <= 0) {
             this.hazardNotifCooldown = 1.5;
             this._showNotification("HOT SURFACE! Rig taking heat damage", "warn", 1.3);
+          }
+          if (this.rig.condition <= 30 && !this.lowConditionWarned) {
+            this.lowConditionWarned = true;
+            this._showNotification("LOW RIG CONDITION! Seek a Repair Kit", "warn", 2.0);
           }
           if (this.rig.condition <= 0) {
             this._triggerGameOver("Rig overheated on a hot workshop surface.");
