@@ -55,6 +55,8 @@ const game = new Game(canvas, {
   resumeBtn: document.getElementById("resume-btn"),
   restartBtn: document.getElementById("restart-btn"),
   pauseMenuBtn: document.getElementById("pause-menu-btn"),
+  touchControlsEl: document.getElementById("touch-controls"),
+  touchScanBtn: document.getElementById("touch-scan-btn"),
 });
 
 function resizeCanvas() {

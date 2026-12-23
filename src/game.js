@@ -103,6 +103,8 @@ export class Game {
     // Input state
     this.input = {
       keys: new Set(),
+      touchDirs: new Set(),
+      touchScanning: false,
       mouse: {
         x: this.width * 0.6,
         y: this.height * 0.4,
@@ -221,6 +223,51 @@ export class Game {
         this.audio.updateSettings({ sfxEnabled: e.target.checked });
       });
     }
+    if (this.ui.touchControlsEl) {
+      for (const btn of this.ui.touchControlsEl.querySelectorAll("[data-dir]")) {
+        const dir = btn.getAttribute("data-dir");
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          this.input.touchDirs.add(dir);
+        });
+        const release = () => this.input.touchDirs.delete(dir);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointercancel", release);
+        btn.addEventListener("pointerleave", release);
+      }
+    }
+    if (this.ui.touchScanBtn) {
+      this.ui.touchScanBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        this.input.touchScanning = true;
+      });
+      const releaseScan = () => {
+        this.input.touchScanning = false;
+      };
+      this.ui.touchScanBtn.addEventListener("pointerup", releaseScan);
+      this.ui.touchScanBtn.addEventListener("pointercancel", releaseScan);
+      this.ui.touchScanBtn.addEventListener("pointerleave", releaseScan);
+    }
+    this.canvas.addEventListener(
+      "touchstart",
+      (e) => {
+        if (this.state !== GAME_STATES.PLAYING || e.touches.length === 0) return;
+        const rect = this.canvas.getBoundingClientRect();
+        this.input.mouse.x = e.touches[0].clientX - rect.left;
+        this.input.mouse.y = e.touches[0].clientY - rect.top;
+      },
+      { passive: true }
+    );
+    this.canvas.addEventListener(
+      "touchmove",
+      (e) => {
+        if (this.state !== GAME_STATES.PLAYING || e.touches.length === 0) return;
+        const rect = this.canvas.getBoundingClientRect();
+        this.input.mouse.x = e.touches[0].clientX - rect.left;
+        this.input.mouse.y = e.touches[0].clientY - rect.top;
+      },
+      { passive: true }
+    );
     if (this.ui.difficultyGroup) {
       this.ui.difficultyGroup.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-diff]");
@@ -251,6 +298,8 @@ export class Game {
 
   _clearInput() {
     this.input.keys.clear();
+    this.input.touchDirs.clear();
+    this.input.touchScanning = false;
     this.input.mouse.isDown = false;
     this.rig.vx = 0;
     this.rig.vy = 0;
@@ -488,13 +537,13 @@ export class Game {
       this.hazardNotifCooldown = Math.max(0, this.hazardNotifCooldown - dt);
     }
 
-    // Keyboard movement (WASD + Arrow keys)
+    // Keyboard + Touch movement (WASD + Arrow keys + D-pad)
     let moveX = 0;
     let moveY = 0;
-    if (this.input.keys.has("w") || this.input.keys.has("arrowup")) moveY -= 1;
-    if (this.input.keys.has("s") || this.input.keys.has("arrowdown")) moveY += 1;
-    if (this.input.keys.has("a") || this.input.keys.has("arrowleft")) moveX -= 1;
-    if (this.input.keys.has("d") || this.input.keys.has("arrowright")) moveX += 1;
+    if (this.input.keys.has("w") || this.input.keys.has("arrowup") || this.input.touchDirs.has("up")) moveY -= 1;
+    if (this.input.keys.has("s") || this.input.keys.has("arrowdown") || this.input.touchDirs.has("down")) moveY += 1;
+    if (this.input.keys.has("a") || this.input.keys.has("arrowleft") || this.input.touchDirs.has("left")) moveX -= 1;
+    if (this.input.keys.has("d") || this.input.keys.has("arrowright") || this.input.touchDirs.has("right")) moveX += 1;
 
     if (moveX !== 0 && moveY !== 0) {
       const invSqrt2 = Math.SQRT1_2;
@@ -592,7 +641,8 @@ export class Game {
     }
 
     const wasScanning = this.rig.isScanning;
-    this.rig.isScanning = this.input.mouse.isDown && this.rig.energy > 0;
+    this.rig.isScanning =
+      (this.input.mouse.isDown || this.input.touchScanning) && this.rig.energy > 0;
     if (this.rig.isScanning && !wasScanning) {
       this.audio.playScanStart();
     }
@@ -1202,6 +1252,9 @@ export class Game {
     }
     if (this.ui.timerEl) {
       this.ui.timerEl.textContent = `${this.timer.toFixed(1)}s`;
+    }
+    if (this.ui.touchControlsEl) {
+      this.ui.touchControlsEl.classList.toggle("hidden", this.state !== GAME_STATES.PLAYING);
     }
     if (this.ui.objectivesEl) {
       const showObj = this.state === GAME_STATES.PLAYING;
