@@ -452,6 +452,86 @@ body {
   min-height: 2.2em;
 }
 
+.hud-objectives {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(24, 18, 15, 0.78);
+  border: 1px solid var(--border-subtle);
+  pointer-events: none;
+  z-index: 4;
+  font-size: 0.76rem;
+}
+
+.hud-objectives.hidden {
+  display: none;
+}
+
+.obj-item {
+  color: var(--text-muted);
+}
+
+.obj-item.obj-done {
+  color: #9be07b;
+  font-weight: 600;
+}
+
+.menu-footer {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.achievements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.ach-card {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ach-card.unlocked {
+  border-color: rgba(155, 224, 123, 0.45);
+  background: rgba(155, 224, 123, 0.08);
+}
+
+.ach-card.locked {
+  opacity: 0.6;
+}
+
+.ach-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ach-desc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.complete-objectives {
+  margin-bottom: 16px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 @media (max-width: 640px) {
   .app-shell {
     padding: 10px;

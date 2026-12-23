@@ -68,6 +68,7 @@
 
     <main class="stage-wrapper">
       <canvas id="game-canvas" aria-label="Luthier Bolometer workshop bench"></canvas>
+      <div id="hud-objectives" class="hud-objectives hidden" aria-label="Mission objectives"></div>
       <div id="hud-notification" class="hud-notification hidden" role="status" aria-live="polite"></div>
 
       <section id="menu-overlay" class="overlay" role="dialog" aria-labelledby="menu-title">
@@ -87,6 +88,21 @@
             Balanced workshop conditions and standard bolometer calibration.
           </p>
           <div id="level-select-list" class="level-list" aria-label="Level selection"></div>
+          <div class="menu-footer">
+            <button id="achievements-btn" class="btn-secondary" type="button">Achievements</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="achievements-overlay" class="overlay hidden" role="dialog" aria-labelledby="ach-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Workshop Honors</p>
+          <h2 id="ach-title">Achievements</h2>
+          <p id="achievements-progress" class="overlay-copy">0 / 8 Unlocked</p>
+          <div id="achievements-list" class="achievements-list"></div>
+          <div class="menu-actions" style="margin-top: 14px;">
+            <button id="achievements-close-btn" class="btn-primary" type="button">Back</button>
+          </div>
         </div>
       </section>
 
@@ -96,6 +112,7 @@
           <h2 id="complete-title">Level 1 Complete!</h2>
           <p id="complete-score" class="overlay-copy">Final Score: 300</p>
           <p id="complete-details" class="overlay-copy"></p>
+          <div id="complete-objectives" class="complete-objectives"></div>
           <div class="menu-actions">
             <button id="continue-btn" class="btn-primary" type="button">Continue to Level 2</button>
             <button id="back-menu-btn" class="btn-secondary" type="button">Level Select</button>

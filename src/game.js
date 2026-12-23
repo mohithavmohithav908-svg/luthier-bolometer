@@ -1,6 +1,7 @@
 import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
 import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
 import { ProgressionManager } from "./systems/progression.js";
+import { AchievementManager, ACHIEVEMENTS } from "./systems/achievements.js";
 import { getLevelConfig, DIFFICULTY_SETTINGS } from "./levels.js";
 
 export const GAME_STATES = {
@@ -25,6 +26,15 @@ export class Game {
 
     this.state = GAME_STATES.MENU;
     this.progression = new ProgressionManager(2);
+    this.achievements = new AchievementManager();
+    this.showAchievements = false;
+    this.runStats = {
+      powerUpsCollected: 0,
+      tookDamage: false,
+      exhaustedEnergy: false,
+      elapsed: 0,
+      bonusAwarded: false,
+    };
     this.difficulty = "NORMAL";
     this.difficultyConfig = DIFFICULTY_SETTINGS.NORMAL;
     this.level = 1;
@@ -131,6 +141,18 @@ export class Game {
     }
     if (this.ui.pauseMenuBtn) {
       this.ui.pauseMenuBtn.addEventListener("click", () => this._setState(GAME_STATES.MENU));
+    }
+    if (this.ui.achievementsBtn) {
+      this.ui.achievementsBtn.addEventListener("click", () => {
+        this.showAchievements = true;
+        this._syncUI();
+      });
+    }
+    if (this.ui.achievementsCloseBtn) {
+      this.ui.achievementsCloseBtn.addEventListener("click", () => {
+        this.showAchievements = false;
+        this._syncUI();
+      });
     }
     if (this.ui.difficultyGroup) {
       this.ui.difficultyGroup.addEventListener("click", (e) => {
@@ -281,6 +303,14 @@ export class Game {
     this.hazards = this.levelConfig.hazards || [];
     this.powerUps = this.levelConfig.powerUps || [];
     this.activeEffects = { stabilizer: 0, booster: 0 };
+    this.runStats = {
+      powerUpsCollected: 0,
+      tookDamage: false,
+      exhaustedEnergy: false,
+      elapsed: 0,
+      bonusAwarded: false,
+    };
+    this.showAchievements = false;
     this.hazardScanMultiplier = 1.0;
     this.inSteamZone = false;
     this.hazardNotifCooldown = 0;
@@ -339,6 +369,7 @@ export class Game {
         if (this.collisionNotifCooldown <= 0) {
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
           if (this.rig.condition <= 0) {
@@ -369,6 +400,7 @@ export class Game {
     }
 
     this.timer = Math.max(0, this.timer - dt);
+    this.runStats.elapsed += dt;
     this.thermalCycle.update(dt);
 
     if (this.notification.timer > 0) {
@@ -418,6 +450,7 @@ export class Game {
         if (this.collisionNotifCooldown <= 0) {
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
           if (this.rig.condition <= 0) {
@@ -448,6 +481,7 @@ export class Game {
         if (this.collisionNotifCooldown <= 0) {
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
           if (this.rig.condition <= 0) {
@@ -477,6 +511,7 @@ export class Game {
       this.rig.energyRegenTimer = this.rig.energyRegenDelay;
       if (this.rig.energy <= 0) {
         this.rig.isScanning = false;
+        this.runStats.exhaustedEnergy = true;
       }
     } else if (this.rig.energy < this.rig.maxEnergy) {
       if (this.rig.energyRegenTimer > 0) {
@@ -556,11 +591,15 @@ export class Game {
           source.pulse = 0;
           const reward = source.scoreReward ?? 100;
           this.score += reward;
-          this._showNotification(
-            `${(source.label || "HEAT SOURCE").toUpperCase()} DETECTED! (+${reward})`,
-            "success",
-            2.2
-          );
+          if (this.achievements.unlock("FIRST_DETECTION")) {
+            this._showNotification("ACHIEVEMENT: First Detection!", "success", 2.4);
+          } else {
+            this._showNotification(
+              `${(source.label || "HEAT SOURCE").toUpperCase()} DETECTED! (+${reward})`,
+              "success",
+              2.2
+            );
+          }
           this._checkLevelComplete();
         }
       } else {
@@ -571,9 +610,47 @@ export class Game {
     this.signalStrength = Math.round(bestSignal * 100);
   }
 
+  _isObjectiveComplete(obj) {
+    if (obj.id === "DETECT_ALL") {
+      return this.heatSources.length > 0 && this.heatSources.every((s) => s.detected);
+    }
+    if (obj.id === "COLLECT_POWERUP") {
+      return this.runStats.powerUpsCollected >= 1;
+    }
+    if (obj.id === "NO_DAMAGE") {
+      return !this.runStats.tookDamage;
+    }
+    if (obj.id === "TARGET_TIME") {
+      return this.runStats.elapsed <= (obj.targetTime || 45);
+    }
+    return false;
+  }
+
   _checkLevelComplete() {
     if (this.heatSources.length > 0 && this.heatSources.every((s) => s.detected)) {
+      if (!this.runStats.bonusAwarded) {
+        this.runStats.bonusAwarded = true;
+        for (const obj of this.levelConfig.objectives || []) {
+          if (!obj.required && obj.bonus && this._isObjectiveComplete(obj)) {
+            this.score += obj.bonus;
+          }
+        }
+      }
+
       this.progression.completeLevel(this.level);
+
+      if (this.level === 1) this.achievements.unlock("THERMAL_EXPLORER");
+      if (this.level === 2) this.achievements.unlock("ADVANCED_TECHNICIAN");
+      if (!this.runStats.tookDamage) this.achievements.unlock("CAREFUL_OPERATOR");
+      if (!this.runStats.exhaustedEnergy) this.achievements.unlock("ENERGY_SAVER");
+      const timeObj = (this.levelConfig.objectives || []).find((o) => o.id === "TARGET_TIME");
+      if (timeObj && this._isObjectiveComplete(timeObj)) {
+        this.achievements.unlock("SPEED_TECHNICIAN");
+      }
+      if (this.progression.isCompleted(1) && this.progression.isCompleted(2)) {
+        this.achievements.unlock("MASTER_BOLOMETER");
+      }
+
       const nextState =
         this.level < 2 ? GAME_STATES.LEVEL_COMPLETE : GAME_STATES.CAMPAIGN_COMPLETE;
       this._setState(nextState);
@@ -593,6 +670,10 @@ export class Game {
       const dist = Math.hypot(this.rig.x - item.x, this.rig.y - item.y);
       if (dist <= this.rig.radius + item.radius) {
         item.collected = true;
+        this.runStats.powerUpsCollected += 1;
+        if (this.achievements.unlock("COLLECTOR")) {
+          this._showNotification("ACHIEVEMENT: Collector!", "success", 2.4);
+        }
         if (item.type === "ENERGY_CELL") {
           this.rig.energy = Math.min(this.rig.maxEnergy, this.rig.energy + item.amount);
           this._showNotification(`ENERGY CELL! (+${item.amount}% Energy)`, "success", 1.8);
@@ -620,6 +701,7 @@ export class Game {
         if (hazard.type === "HOT_SURFACE") {
           const dmg = 8 * this.difficultyConfig.damageMultiplier * dt;
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          if (dmg > 0) this.runStats.tookDamage = true;
           if (this.hazardNotifCooldown <= 0) {
             this.hazardNotifCooldown = 1.5;
             this._showNotification("HOT SURFACE! Rig taking heat damage", "warn", 1.3);
@@ -1002,11 +1084,30 @@ export class Game {
     if (this.ui.timerEl) {
       this.ui.timerEl.textContent = `${this.timer.toFixed(1)}s`;
     }
+    if (this.ui.objectivesEl) {
+      const showObj = this.state === GAME_STATES.PLAYING;
+      this.ui.objectivesEl.classList.toggle("hidden", !showObj);
+      if (showObj) {
+        this.ui.objectivesEl.innerHTML = (this.levelConfig.objectives || [])
+          .map((obj) => {
+            const done = this._isObjectiveComplete(obj);
+            return `<div class="obj-item${done ? " obj-done" : ""}">${done ? "✓" : "○"} ${obj.label}</div>`;
+          })
+          .join("");
+      }
+    }
     if (this.ui.menuOverlay) {
-      const showMenu = this.state === GAME_STATES.MENU;
+      const showMenu = this.state === GAME_STATES.MENU && !this.showAchievements;
       this.ui.menuOverlay.classList.toggle("hidden", !showMenu);
       if (showMenu) {
         this._renderLevelSelect();
+      }
+    }
+    if (this.ui.achievementsOverlay) {
+      const showAch = this.state === GAME_STATES.MENU && this.showAchievements;
+      this.ui.achievementsOverlay.classList.toggle("hidden", !showAch);
+      if (showAch) {
+        this._renderAchievements();
       }
     }
     if (this.ui.pauseBtn) {
@@ -1041,6 +1142,15 @@ export class Game {
               ? "Campaign complete! Every workshop bench has been mapped."
               : `Level ${this.level} (${this.levelConfig.name}) cleared — ${detected}/${total} heat sources mapped.`;
           this.ui.completeDetailsEl.textContent = msg;
+        }
+        if (this.ui.completeObjectivesEl) {
+          this.ui.completeObjectivesEl.innerHTML = (this.levelConfig.objectives || [])
+            .map((obj) => {
+              const done = this._isObjectiveComplete(obj);
+              const bonusTxt = obj.bonus ? ` (+${obj.bonus})` : "";
+              return `<div class="obj-item${done ? " obj-done" : ""}">${done ? "✓" : "✗"} ${obj.label}${done ? bonusTxt : ""}</div>`;
+            })
+            .join("");
         }
         if (this.ui.continueBtn) {
           const hasNext = this.level < 2 && this.progression.isUnlocked(this.level + 1);
@@ -1108,6 +1218,26 @@ export class Game {
       card.appendChild(info);
       card.appendChild(btn);
       container.appendChild(card);
+    }
+  }
+
+  _renderAchievements() {
+    if (this.ui.achievementsProgressEl) {
+      const prog = this.achievements.getProgress();
+      this.ui.achievementsProgressEl.textContent = `${prog.unlocked} / ${prog.total} Unlocked`;
+    }
+    const list = this.ui.achievementsListEl;
+    if (!list) return;
+    list.innerHTML = "";
+    for (const ach of ACHIEVEMENTS) {
+      const unlocked = this.achievements.isUnlocked(ach.id);
+      const card = document.createElement("div");
+      card.className = `ach-card ${unlocked ? "unlocked" : "locked"}`;
+      card.innerHTML = `
+        <div class="ach-name">${unlocked ? "★" : "🔒"} ${ach.name}</div>
+        <div class="ach-desc">${ach.description}</div>
+      `;
+      list.appendChild(card);
     }
   }
 }

@@ -195,6 +195,11 @@ export function getLevelConfig(levelNumber, width, height) {
         createPowerUp(w * 0.5, h * 0.84, POWERUP_TYPES.THERMAL_STABILIZER),
         createPowerUp(w * 0.62, h * 0.16, POWERUP_TYPES.SCANNER_BOOSTER),
       ],
+      objectives: [
+        { id: "DETECT_ALL", label: "Map all 4 heat sources", required: true, bonus: 0 },
+        { id: "COLLECT_POWERUP", label: "Collect 1 power-up", required: false, bonus: 50 },
+        { id: "TARGET_TIME", label: "Finish within 45s", required: false, bonus: 100, targetTime: 45 },
+      ],
     };
   }
 
@@ -249,6 +254,11 @@ export function getLevelConfig(levelNumber, width, height) {
       createPowerUp(w * 0.16, h * 0.32, POWERUP_TYPES.ENERGY_CELL),
       createPowerUp(w * 0.82, h * 0.66, POWERUP_TYPES.REPAIR_KIT),
       createPowerUp(w * 0.5, h * 0.2, POWERUP_TYPES.SCANNER_BOOSTER),
+    ],
+    objectives: [
+      { id: "DETECT_ALL", label: "Map all 3 heat sources", required: true, bonus: 0 },
+      { id: "NO_DAMAGE", label: "No rig damage taken", required: false, bonus: 75 },
+      { id: "TARGET_TIME", label: "Finish within 35s", required: false, bonus: 100, targetTime: 35 },
     ],
   };
 }
