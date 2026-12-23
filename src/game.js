@@ -42,11 +42,18 @@ export class Game {
       isScanning: false,
       collisionFlash: 0,
       condition: 100,
+      maxEnergy: 100,
+      energy: 100,
+      energyDrainRate: 22,
+      energyRegenRate: 18,
+      energyRegenDelay: 0.7,
+      energyRegenTimer: 0,
     };
 
     // Thermal scanning & heat sources
     this.scanRange = 175;
     this.scanHalfAngle = 0.32;
+    this.signalStrength = 0;
     this.heatSources = [];
     this.obstacles = [];
 
@@ -228,6 +235,9 @@ export class Game {
     this.rig.isScanning = false;
     this.rig.collisionFlash = 0;
     this.rig.condition = 100;
+    this.rig.energy = this.rig.maxEnergy;
+    this.rig.energyRegenTimer = 0;
+    this.signalStrength = 0;
     this.thermalCycle.reset({
       baseTemp: this.levelConfig.baseTemp,
       amplitude: this.levelConfig.tempAmplitude,
@@ -356,7 +366,24 @@ export class Game {
       this.rig.angle = Math.atan2(dy, dx);
     }
 
-    this.rig.isScanning = this.input.mouse.isDown;
+    this.rig.isScanning = this.input.mouse.isDown && this.rig.energy > 0;
+    if (this.rig.isScanning) {
+      this.rig.energy = Math.max(0, this.rig.energy - this.rig.energyDrainRate * dt);
+      this.rig.energyRegenTimer = this.rig.energyRegenDelay;
+      if (this.rig.energy <= 0) {
+        this.rig.isScanning = false;
+      }
+    } else if (this.rig.energy < this.rig.maxEnergy) {
+      if (this.rig.energyRegenTimer > 0) {
+        this.rig.energyRegenTimer = Math.max(0, this.rig.energyRegenTimer - dt);
+      } else {
+        this.rig.energy = Math.min(
+          this.rig.maxEnergy,
+          this.rig.energy + this.rig.energyRegenRate * dt
+        );
+      }
+    }
+
     this._updateThermalScanning(dt);
 
     if (this.timer <= 0) {
@@ -373,20 +400,27 @@ export class Game {
   }
 
   _updateThermalScanning(dt) {
+    let bestSignal = 0;
+
     for (const source of this.heatSources) {
       if (source.detected) {
         source.pulse += dt * 3;
         continue;
       }
 
+      const dx = source.x - this.rig.x;
+      const dy = source.y - this.rig.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= this.scanRange + source.radius) {
+        const proximity = Math.max(0, 1 - dist / (this.scanRange + source.radius));
+        bestSignal = Math.max(bestSignal, proximity);
+      }
+
       if (!this.rig.isScanning) {
         source.progress = Math.max(0, source.progress - dt * 0.35);
         continue;
       }
-
-      const dx = source.x - this.rig.x;
-      const dy = source.y - this.rig.y;
-      const dist = Math.hypot(dx, dy);
 
       if (dist > this.scanRange + source.radius) {
         source.progress = Math.max(0, source.progress - dt * 0.25);
@@ -415,6 +449,8 @@ export class Game {
         source.progress = Math.max(0, source.progress - dt * 0.25);
       }
     }
+
+    this.signalStrength = Math.round(bestSignal * 100);
   }
 
   _checkLevelComplete() {
@@ -631,6 +667,16 @@ export class Game {
       this.ui.scanEl.textContent = active ? "ACTIVE" : "IDLE";
       this.ui.scanEl.classList.toggle("hud-scan-active", active);
       this.ui.scanEl.classList.toggle("hud-scan-idle", !active);
+    }
+    if (this.ui.signalEl) {
+      this.ui.signalEl.textContent = `${this.signalStrength}%`;
+      this.ui.signalEl.classList.toggle("hud-signal-strong", this.signalStrength >= 50);
+    }
+    if (this.ui.energyValueEl && this.ui.energyBarEl) {
+      const pct = Math.round((this.rig.energy / this.rig.maxEnergy) * 100);
+      this.ui.energyValueEl.textContent = `${pct}%`;
+      this.ui.energyBarEl.style.width = `${pct}%`;
+      this.ui.energyBarEl.classList.toggle("energy-low", pct <= 25);
     }
     if (this.ui.sourcesEl) {
       const detected = this.heatSources.filter((s) => s.detected).length;

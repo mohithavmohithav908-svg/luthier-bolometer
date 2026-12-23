@@ -5,6 +5,9 @@ const ctx = canvas.getContext("2d");
 
 const game = new Game(canvas, {
   scanEl: document.getElementById("hud-scan"),
+  signalEl: document.getElementById("hud-signal"),
+  energyValueEl: document.getElementById("hud-energy-value"),
+  energyBarEl: document.getElementById("hud-energy-bar"),
   sourcesEl: document.getElementById("hud-sources"),
   conditionEl: document.getElementById("hud-condition"),
   tempValueEl: document.getElementById("hud-temp-value"),
