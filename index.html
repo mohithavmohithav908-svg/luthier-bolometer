@@ -67,10 +67,24 @@
         <div class="overlay-card">
           <p class="eyebrow">Benchmark Complete</p>
           <h2 id="complete-title">Level 1 Complete!</h2>
-          <p id="complete-score" class="overlay-copy">Score: 300</p>
+          <p id="complete-score" class="overlay-copy">Final Score: 300</p>
+          <p id="complete-details" class="overlay-copy"></p>
           <div class="menu-actions">
             <button id="continue-btn" class="btn-primary" type="button">Continue to Level 2</button>
             <button id="back-menu-btn" class="btn-secondary" type="button">Level Select</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="game-over-overlay" class="overlay hidden" role="dialog" aria-labelledby="gameover-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Workshop Halted</p>
+          <h2 id="gameover-title">Game Over</h2>
+          <p id="gameover-reason" class="overlay-copy">Rig integrity depleted.</p>
+          <p id="gameover-score" class="overlay-copy">Final Score: 0</p>
+          <div class="menu-actions">
+            <button id="retry-btn" class="btn-primary" type="button">Retry Level</button>
+            <button id="gameover-menu-btn" class="btn-secondary" type="button">Level Select</button>
           </div>
         </div>
       </section>

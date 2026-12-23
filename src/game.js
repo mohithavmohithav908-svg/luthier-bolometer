@@ -5,11 +5,13 @@ import { getLevelConfig } from "./levels.js";
 
 export const GAME_STATES = {
   MENU: "MENU",
+  LEVEL_SELECT: "LEVEL_SELECT",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
   WIN: "WIN",
   LOSE: "LOSE",
+  GAME_OVER: "GAME_OVER",
 };
 
 export class Game {
@@ -53,7 +55,10 @@ export class Game {
       amplitude: this.levelConfig.tempAmplitude,
       cycleDuration: (Math.PI * 2) / Math.max(0.1, this.levelConfig.tempSpeed),
     });
+    this.collisionDamage = 20;
+    this.collisionCooldownDuration = 1.2;
     this.collisionNotifCooldown = 0;
+    this.gameOverReason = "";
     this.notification = { text: "", type: "info", timer: 0 };
 
     // Input state
@@ -88,6 +93,15 @@ export class Game {
     }
     if (this.ui.backMenuBtn) {
       this.ui.backMenuBtn.addEventListener("click", () => {
+        this.state = GAME_STATES.MENU;
+        this._syncUI();
+      });
+    }
+    if (this.ui.retryBtn) {
+      this.ui.retryBtn.addEventListener("click", () => this.startGame(this.level));
+    }
+    if (this.ui.gameOverMenuBtn) {
+      this.ui.gameOverMenuBtn.addEventListener("click", () => {
         this.state = GAME_STATES.MENU;
         this._syncUI();
       });
@@ -161,7 +175,10 @@ export class Game {
       amplitude: this.levelConfig.tempAmplitude,
       cycleDuration: (Math.PI * 2) / Math.max(0.1, this.levelConfig.tempSpeed),
     });
+    this.collisionDamage = 20;
+    this.collisionCooldownDuration = 1.2;
     this.collisionNotifCooldown = 0;
+    this.gameOverReason = "";
     this.notification = { text: "", type: "info", timer: 0 };
     this.heatSources = this.levelConfig.heatSources;
     this.obstacles = this.levelConfig.obstacles;
@@ -261,9 +278,13 @@ export class Game {
         this.rig.collisionFlash = 0.25;
         obs.hitFlash = 0.25;
         if (this.collisionNotifCooldown <= 0) {
-          this.rig.condition = Math.max(0, this.rig.condition - 5);
-          this.collisionNotifCooldown = 1.2;
-          this._showNotification("OBSTACLE COLLISION!", "warn", 1.4);
+          this.rig.condition = Math.max(0, this.rig.condition - this.collisionDamage);
+          this.collisionNotifCooldown = this.collisionCooldownDuration;
+          this._showNotification(`OBSTACLE COLLISION! (-${this.collisionDamage}%)`, "warn", 1.4);
+          if (this.rig.condition <= 0) {
+            this._triggerGameOver("Rig condition depleted from obstacle impacts.");
+            return;
+          }
         }
       }
     }
@@ -281,9 +302,18 @@ export class Game {
     this._updateThermalScanning(dt);
 
     if (this.timer <= 0) {
-      this.state = GAME_STATES.LOSE;
+      this._triggerGameOver("Time expired before mapping all heat sources.");
+      return;
     }
 
+    this._syncUI();
+  }
+
+  _triggerGameOver(reason) {
+    this.gameOverReason = reason;
+    this.state = GAME_STATES.GAME_OVER;
+    this.rig.isScanning = false;
+    this.input.mouse.isDown = false;
     this._syncUI();
   }
 
@@ -617,9 +647,31 @@ export class Game {
         if (this.ui.completeScoreEl) {
           this.ui.completeScoreEl.textContent = `Final Score: ${this.score}`;
         }
+        if (this.ui.completeDetailsEl) {
+          const detected = this.heatSources.filter((s) => s.detected).length;
+          const total = this.heatSources.length;
+          const msg =
+            this.state === GAME_STATES.WIN
+              ? "Campaign complete! Every workshop bench has been mapped."
+              : `Level ${this.level} (${this.levelConfig.name}) cleared — ${detected}/${total} heat sources mapped.`;
+          this.ui.completeDetailsEl.textContent = msg;
+        }
         if (this.ui.continueBtn) {
           const hasNext = this.level < 2 && this.progression.isUnlocked(this.level + 1);
           this.ui.continueBtn.style.display = hasNext ? "inline-block" : "none";
+        }
+      }
+    }
+    if (this.ui.gameOverOverlay) {
+      const showGameOver =
+        this.state === GAME_STATES.GAME_OVER || this.state === GAME_STATES.LOSE;
+      this.ui.gameOverOverlay.classList.toggle("hidden", !showGameOver);
+      if (showGameOver) {
+        if (this.ui.gameOverReasonEl) {
+          this.ui.gameOverReasonEl.textContent = this.gameOverReason || "Workshop halted.";
+        }
+        if (this.ui.gameOverScoreEl) {
+          this.ui.gameOverScoreEl.textContent = `Final Score: ${this.score}`;
         }
       }
     }

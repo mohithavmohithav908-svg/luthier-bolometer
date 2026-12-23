@@ -19,8 +19,14 @@ const game = new Game(canvas, {
   levelCompleteOverlay: document.getElementById("level-complete-overlay"),
   completeTitleEl: document.getElementById("complete-title"),
   completeScoreEl: document.getElementById("complete-score"),
+  completeDetailsEl: document.getElementById("complete-details"),
   continueBtn: document.getElementById("continue-btn"),
   backMenuBtn: document.getElementById("back-menu-btn"),
+  gameOverOverlay: document.getElementById("game-over-overlay"),
+  gameOverReasonEl: document.getElementById("gameover-reason"),
+  gameOverScoreEl: document.getElementById("gameover-score"),
+  retryBtn: document.getElementById("retry-btn"),
+  gameOverMenuBtn: document.getElementById("gameover-menu-btn"),
 });
 
 function resizeCanvas() {
