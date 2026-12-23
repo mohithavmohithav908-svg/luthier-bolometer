@@ -100,6 +100,7 @@
           <div id="level-select-list" class="level-list" aria-label="Level selection"></div>
           <div class="menu-footer">
             <button id="achievements-btn" class="btn-secondary" type="button">Achievements</button>
+            <button id="stats-btn" class="btn-secondary" type="button">Stats</button>
             <button id="audio-btn" class="btn-secondary" type="button">Audio</button>
             <button id="settings-btn" class="btn-secondary" type="button">Settings</button>
           </div>
@@ -224,6 +225,19 @@
           <div class="menu-actions" style="margin-top: 14px;">
             <button id="settings-audio-btn" class="btn-secondary" type="button">Audio Settings</button>
             <button id="settings-close-btn" class="btn-primary" type="button">Back</button>
+          </div>
+        </div>
+      </section>
+      <section id="stats-overlay" class="overlay hidden" role="dialog" aria-labelledby="stats-title">
+        <div class="overlay-card">
+          <p class="eyebrow">Workshop Ledger</p>
+          <h2 id="stats-title">Player Statistics</h2>
+          <div id="stats-list" class="achievements-list"></div>
+          <p id="save-status-msg" class="difficulty-desc" style="margin-top: 8px; margin-bottom: 8px;"></p>
+          <div class="menu-actions">
+            <button id="manual-save-btn" class="btn-secondary" type="button">Save Progress</button>
+            <button id="manual-load-btn" class="btn-secondary" type="button">Load Progress</button>
+            <button id="stats-close-btn" class="btn-primary" type="button">Back</button>
           </div>
         </div>
       </section>

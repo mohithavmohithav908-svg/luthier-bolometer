@@ -69,6 +69,13 @@ const game = new Game(canvas, {
   setNotifsEl: document.getElementById("set-notifs"),
   setReducedMotionEl: document.getElementById("set-reduced-motion"),
   setHighContrastEl: document.getElementById("set-high-contrast"),
+  statsBtn: document.getElementById("stats-btn"),
+  statsOverlay: document.getElementById("stats-overlay"),
+  statsListEl: document.getElementById("stats-list"),
+  saveStatusMsgEl: document.getElementById("save-status-msg"),
+  manualSaveBtn: document.getElementById("manual-save-btn"),
+  manualLoadBtn: document.getElementById("manual-load-btn"),
+  statsCloseBtn: document.getElementById("stats-close-btn"),
 });
 
 function resizeCanvas() {

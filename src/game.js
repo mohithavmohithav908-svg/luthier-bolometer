@@ -4,6 +4,7 @@ import { ProgressionManager } from "./systems/progression.js";
 import { AchievementManager, ACHIEVEMENTS } from "./systems/achievements.js";
 import { AudioManager } from "./systems/audio.js";
 import { SettingsManager } from "./systems/settings.js";
+import { SaveManager } from "./systems/save.js";
 import { getLevelConfig, DIFFICULTY_SETTINGS } from "./levels.js";
 
 export const GAME_STATES = {
@@ -31,9 +32,11 @@ export class Game {
     this.achievements = new AchievementManager();
     this.audio = new AudioManager();
     this.settingsManager = new SettingsManager();
+    this.saveManager = new SaveManager();
     this.showAchievements = false;
     this.showAudio = false;
     this.showSettings = false;
+    this.showStats = false;
     this.prefersReducedMotion =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     this.ambientDust = Array.from({ length: 24 }, () => ({
@@ -281,6 +284,48 @@ export class Game {
       this.ui.setHighContrastEl.addEventListener("change", (e) => {
         this.settingsManager.update({ highContrast: e.target.checked });
         this._applyGlobalSettings();
+      });
+    }
+    if (this.ui.statsBtn) {
+      this.ui.statsBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showStats = true;
+        if (this.ui.saveStatusMsgEl) this.ui.saveStatusMsgEl.textContent = "";
+        this._renderStats();
+        this._syncUI();
+      });
+    }
+    if (this.ui.statsCloseBtn) {
+      this.ui.statsCloseBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        this.showStats = false;
+        this._syncUI();
+      });
+    }
+    if (this.ui.manualSaveBtn) {
+      this.ui.manualSaveBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        const ok = this.saveManager.save({ difficulty: this.difficulty });
+        if (this.ui.saveStatusMsgEl) {
+          this.ui.saveStatusMsgEl.textContent = ok
+            ? "Progress saved successfully."
+            : "Unable to save progress.";
+        }
+      });
+    }
+    if (this.ui.manualLoadBtn) {
+      this.ui.manualLoadBtn.addEventListener("click", () => {
+        this.audio.playClick();
+        const data = this.saveManager.load();
+        this.progression.load();
+        this.achievements.load();
+        this._renderStats();
+        if (this.ui.saveStatusMsgEl) {
+          this.ui.saveStatusMsgEl.textContent = data
+            ? "Saved progress loaded."
+            : "No valid save data found.";
+        }
+        this._syncUI();
       });
     }
     if (this.ui.audioMuteEl) {
@@ -568,6 +613,8 @@ export class Game {
           this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          this.saveManager.stats.totalCollisions += 1;
+          this.saveManager.stats.totalDamage += dmg;
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
@@ -600,6 +647,7 @@ export class Game {
 
     this.timer = Math.max(0, this.timer - dt);
     this.runStats.elapsed += dt;
+    this.saveManager.stats.totalPlayTime += dt;
     this.thermalCycle.update(dt);
 
     if (this.notification.timer > 0) {
@@ -660,6 +708,8 @@ export class Game {
           this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          this.saveManager.stats.totalCollisions += 1;
+          this.saveManager.stats.totalDamage += dmg;
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
@@ -692,6 +742,8 @@ export class Game {
           this.audio.playCollision();
           const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
           this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          this.saveManager.stats.totalCollisions += 1;
+          this.saveManager.stats.totalDamage += dmg;
           if (dmg > 0) this.runStats.tookDamage = true;
           this.collisionNotifCooldown = this.collisionCooldownDuration;
           this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
@@ -808,6 +860,7 @@ export class Game {
           source.pulse = 0;
           const reward = source.scoreReward ?? 100;
           this.score += reward;
+          this.saveManager.stats.heatSourcesDetected += 1;
           this.audio.playDetect();
           if (this.achievements.unlock("FIRST_DETECTION")) {
             this.audio.playAchievement();
@@ -857,6 +910,14 @@ export class Game {
       }
 
       this.progression.completeLevel(this.level);
+      this.saveManager.stats.levelsCompleted += 1;
+      this.saveManager.stats.completedAttempts += 1;
+      this.saveManager.stats.totalScore += this.score;
+      this.saveManager.stats.highestLevelScore = Math.max(
+        this.saveManager.stats.highestLevelScore,
+        this.score
+      );
+      this.saveManager.save({ difficulty: this.difficulty });
 
       if (this.level === 1) this.achievements.unlock("THERMAL_EXPLORER");
       if (this.level === 2) this.achievements.unlock("ADVANCED_TECHNICIAN");
@@ -891,6 +952,7 @@ export class Game {
         item.collected = true;
         this.audio.playPowerUp();
         this.runStats.powerUpsCollected += 1;
+        this.saveManager.stats.powerUpsCollected += 1;
         if (this.achievements.unlock("COLLECTOR")) {
           this._showNotification("ACHIEVEMENT: Collector!", "success", 2.4);
         }
@@ -1359,11 +1421,15 @@ export class Game {
         this.state === GAME_STATES.MENU &&
         !this.showAchievements &&
         !this.showAudio &&
-        !this.showSettings;
+        !this.showSettings &&
+        !this.showStats;
       this.ui.menuOverlay.classList.toggle("hidden", !showMenu);
       if (showMenu) {
         this._renderLevelSelect();
       }
+    }
+    if (this.ui.statsOverlay) {
+      this.ui.statsOverlay.classList.toggle("hidden", !this.showStats);
     }
     if (this.ui.pauseOverlay) {
       this.ui.pauseOverlay.classList.toggle(
@@ -1514,6 +1580,30 @@ export class Game {
     if (this.ui.setNotifsEl) this.ui.setNotifsEl.checked = s.notifications;
     if (this.ui.setReducedMotionEl) this.ui.setReducedMotionEl.checked = s.reducedMotion;
     if (this.ui.setHighContrastEl) this.ui.setHighContrastEl.checked = s.highContrast;
+  }
+
+  _renderStats() {
+    const list = this.ui.statsListEl;
+    if (!list) return;
+    const st = this.saveManager.stats;
+    const ach = this.achievements.getProgress();
+    const rows = [
+      ["Total Play Time", `${st.totalPlayTime.toFixed(1)}s`],
+      ["Total Score", String(st.totalScore)],
+      ["Highest Level Score", String(st.highestLevelScore)],
+      ["Levels Completed", String(st.levelsCompleted)],
+      ["Heat Sources Detected", String(st.heatSourcesDetected)],
+      ["Power-Ups Collected", String(st.powerUpsCollected)],
+      ["Total Collisions", String(st.totalCollisions)],
+      ["Total Rig Damage", `${Math.round(st.totalDamage)}%`],
+      ["Achievements", `${ach.unlocked} / ${ach.total}`],
+    ];
+    list.innerHTML = rows
+      .map(
+        ([label, val]) =>
+          `<div class="ach-card"><div class="ach-name">${label}: ${val}</div></div>`
+      )
+      .join("");
   }
 
   _syncAudioUI() {
