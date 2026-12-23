@@ -113,6 +113,41 @@ export function getLevelConfig(levelNumber, width, height) {
         { x: w * 0.68, y: h * 0.56, width: 30, height: 90, label: "Tension Rack", hitFlash: 0 },
         { x: w * 0.36, y: h * 0.72, width: 92, height: 24, label: "Fret Press", hitFlash: 0 },
       ],
+      dynamicObstacles: [
+        {
+          x: w * 0.32,
+          y: h * 0.5,
+          width: 48,
+          height: 22,
+          vx: 85,
+          vy: 0,
+          minX: w * 0.26,
+          maxX: w * 0.58,
+          minY: h * 0.5,
+          maxY: h * 0.5,
+          label: "Tension Cart",
+          hitFlash: 0,
+        },
+        {
+          x: w * 0.74,
+          y: h * 0.3,
+          width: 24,
+          height: 46,
+          vx: 0,
+          vy: 75,
+          minX: w * 0.74,
+          maxX: w * 0.74,
+          minY: h * 0.22,
+          maxY: h * 0.52,
+          label: "String Shuttle",
+          hitFlash: 0,
+        },
+      ],
+      hazards: [
+        { x: w * 0.2, y: h * 0.72, radius: 44, type: "HOT_SURFACE", label: "Hot Kiln Plate" },
+        { x: w * 0.56, y: h * 0.22, radius: 46, type: "ELECTRICAL", label: "Electrical Interference" },
+        { x: w * 0.78, y: h * 0.72, radius: 48, type: "STEAM", label: "Steam Vent" },
+      ],
     };
   }
 
@@ -142,6 +177,26 @@ export function getLevelConfig(levelNumber, width, height) {
       { x: w * 0.28, y: h * 0.24, width: 78, height: 28, label: "Brace", hitFlash: 0 },
       { x: w * 0.64, y: h * 0.42, width: 32, height: 92, label: "Clamp", hitFlash: 0 },
       { x: w * 0.34, y: h * 0.66, width: 96, height: 26, label: "Bridge", hitFlash: 0 },
+    ],
+    dynamicObstacles: [
+      {
+        x: w * 0.46,
+        y: h * 0.38,
+        width: 44,
+        height: 22,
+        vx: 65,
+        vy: 0,
+        minX: w * 0.38,
+        maxX: w * 0.58,
+        minY: h * 0.38,
+        maxY: h * 0.38,
+        label: "Bench Cart",
+        hitFlash: 0,
+      },
+    ],
+    hazards: [
+      { x: w * 0.22, y: h * 0.56, radius: 42, type: "STEAM", label: "Dust Cloud" },
+      { x: w * 0.76, y: h * 0.32, radius: 42, type: "HOT_SURFACE", label: "Warm Glue Pot" },
     ],
   };
 }

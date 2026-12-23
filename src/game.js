@@ -58,6 +58,11 @@ export class Game {
     this.signalStrength = 0;
     this.heatSources = [];
     this.obstacles = [];
+    this.dynamicObstacles = [];
+    this.hazards = [];
+    this.hazardScanMultiplier = 1.0;
+    this.inSteamZone = false;
+    this.hazardNotifCooldown = 0;
 
     // Workshop temperature & player feedback
     this.thermalCycle = new ThermalCycle({
@@ -270,6 +275,11 @@ export class Game {
     this.notification = { text: "", type: "info", timer: 0 };
     this.heatSources = this.levelConfig.heatSources;
     this.obstacles = this.levelConfig.obstacles;
+    this.dynamicObstacles = this.levelConfig.dynamicObstacles || [];
+    this.hazards = this.levelConfig.hazards || [];
+    this.hazardScanMultiplier = 1.0;
+    this.inSteamZone = false;
+    this.hazardNotifCooldown = 0;
     this._syncUI();
   }
 
@@ -305,7 +315,39 @@ export class Game {
   resize(width, height) {
     this.width = width;
     this.height = height;
+    for (const dyn of this.dynamicObstacles) {
+      dyn.x += dyn.vx * dt;
+      dyn.y += dyn.vy * dt;
+      if (dyn.x <= dyn.minX || dyn.x >= dyn.maxX) {
+        dyn.vx *= -1;
+        dyn.x = Math.min(Math.max(dyn.x, dyn.minX), dyn.maxX);
+      }
+      if (dyn.y <= dyn.minY || dyn.y >= dyn.maxY) {
+        dyn.vy *= -1;
+        dyn.y = Math.min(Math.max(dyn.y, dyn.minY), dyn.maxY);
+      }
+      if (dyn.hitFlash > 0) {
+        dyn.hitFlash = Math.max(0, dyn.hitFlash - dt);
+      }
+      if (resolveCircleRectCollision(this.rig, dyn)) {
+        this.rig.collisionFlash = 0.25;
+        dyn.hitFlash = 0.25;
+        if (this.collisionNotifCooldown <= 0) {
+          const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
+          this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          this.collisionNotifCooldown = this.collisionCooldownDuration;
+          this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
+          if (this.rig.condition <= 0) {
+            this._triggerGameOver("Rig condition depleted from obstacle impacts.");
+            return;
+          }
+        }
+      }
+    }
+
     this._clampRigToBounds();
+    this._updateHazards(dt);
+    if (this.state !== GAME_STATES.PLAYING) return;
   }
 
   _clampRigToBounds() {
@@ -329,6 +371,9 @@ export class Game {
     }
     if (this.collisionNotifCooldown > 0) {
       this.collisionNotifCooldown = Math.max(0, this.collisionNotifCooldown - dt);
+    }
+    if (this.hazardNotifCooldown > 0) {
+      this.hazardNotifCooldown = Math.max(0, this.hazardNotifCooldown - dt);
     }
 
     // Keyboard movement (WASD + Arrow keys)
@@ -378,7 +423,39 @@ export class Game {
       }
     }
 
+    for (const dyn of this.dynamicObstacles) {
+      dyn.x += dyn.vx * dt;
+      dyn.y += dyn.vy * dt;
+      if (dyn.x <= dyn.minX || dyn.x >= dyn.maxX) {
+        dyn.vx *= -1;
+        dyn.x = Math.min(Math.max(dyn.x, dyn.minX), dyn.maxX);
+      }
+      if (dyn.y <= dyn.minY || dyn.y >= dyn.maxY) {
+        dyn.vy *= -1;
+        dyn.y = Math.min(Math.max(dyn.y, dyn.minY), dyn.maxY);
+      }
+      if (dyn.hitFlash > 0) {
+        dyn.hitFlash = Math.max(0, dyn.hitFlash - dt);
+      }
+      if (resolveCircleRectCollision(this.rig, dyn)) {
+        this.rig.collisionFlash = 0.25;
+        dyn.hitFlash = 0.25;
+        if (this.collisionNotifCooldown <= 0) {
+          const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
+          this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          this.collisionNotifCooldown = this.collisionCooldownDuration;
+          this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
+          if (this.rig.condition <= 0) {
+            this._triggerGameOver("Rig condition depleted from obstacle impacts.");
+            return;
+          }
+        }
+      }
+    }
+
     this._clampRigToBounds();
+    this._updateHazards(dt);
+    if (this.state !== GAME_STATES.PLAYING) return;
 
     // Mouse aiming
     const dx = this.input.mouse.x - this.rig.x;
@@ -459,7 +536,8 @@ export class Game {
         const rate =
           (source.scanSpeed ?? 1.15) *
           this.difficultyConfig.scanSensitivity *
-          this.thermalCycle.scanRateMultiplier;
+          this.thermalCycle.scanRateMultiplier *
+          this.hazardScanMultiplier;
         source.progress = Math.min(1, source.progress + dt * rate);
         if (source.progress >= 1) {
           source.detected = true;
@@ -490,9 +568,49 @@ export class Game {
     }
   }
 
+  _updateHazards(dt) {
+    this.hazardScanMultiplier = 1.0;
+    this.inSteamZone = false;
+
+    for (const hazard of this.hazards) {
+      const dist = Math.hypot(this.rig.x - hazard.x, this.rig.y - hazard.y);
+      if (dist <= hazard.radius + this.rig.radius) {
+        if (hazard.type === "HOT_SURFACE") {
+          const dmg = 8 * this.difficultyConfig.damageMultiplier * dt;
+          this.rig.condition = Math.max(0, this.rig.condition - dmg);
+          if (this.hazardNotifCooldown <= 0) {
+            this.hazardNotifCooldown = 1.5;
+            this._showNotification("HOT SURFACE! Rig taking heat damage", "warn", 1.3);
+          }
+          if (this.rig.condition <= 0) {
+            this._triggerGameOver("Rig overheated on a hot workshop surface.");
+            return;
+          }
+        } else if (hazard.type === "ELECTRICAL") {
+          this.hazardScanMultiplier = 0.55;
+          if (this.hazardNotifCooldown <= 0) {
+            this.hazardNotifCooldown = 1.8;
+            this._showNotification("ELECTRICAL INTERFERENCE! (55% Scan)", "warn", 1.4);
+          }
+        } else if (hazard.type === "STEAM") {
+          this.inSteamZone = true;
+          if (this.hazardNotifCooldown <= 0) {
+            this.hazardNotifCooldown = 1.8;
+            this._showNotification("STEAM ZONE! Reduced visibility", "warn", 1.4);
+          }
+        }
+      }
+    }
+  }
+
   _isLineBlockedByObstacle(x1, y1, x2, y2) {
     for (const obs of this.obstacles) {
       if (segmentIntersectsRect(x1, y1, x2, y2, obs)) {
+        return true;
+      }
+    }
+    for (const dyn of this.dynamicObstacles) {
+      if (segmentIntersectsRect(x1, y1, x2, y2, dyn)) {
         return true;
       }
     }
@@ -502,11 +620,55 @@ export class Game {
   render(ctx) {
     this._renderWorkshopBench(ctx);
     this._renderTemperatureAtmosphere(ctx);
+    this._renderHazards(ctx);
     this._renderObstacles(ctx);
+    this._renderDynamicObstacles(ctx);
     this._renderHeatSources(ctx);
     this._renderBolometerRig(ctx);
+    if (this.inSteamZone && this.state === GAME_STATES.PLAYING) {
+      ctx.save();
+      ctx.fillStyle = "rgba(210, 220, 225, 0.22)";
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
     if (this.state === GAME_STATES.PLAYING) {
       this._renderAimReticle(ctx);
+    }
+  }
+
+  _renderHazards(ctx) {
+    for (const h of this.hazards) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+      if (h.type === "HOT_SURFACE") {
+        ctx.fillStyle = "rgba(255, 86, 48, 0.16)";
+        ctx.strokeStyle = "rgba(255, 107, 74, 0.6)";
+      } else if (h.type === "ELECTRICAL") {
+        ctx.fillStyle = "rgba(126, 200, 227, 0.14)";
+        ctx.strokeStyle = "rgba(126, 200, 227, 0.6)";
+      } else {
+        ctx.fillStyle = "rgba(200, 210, 215, 0.14)";
+        ctx.strokeStyle = "rgba(200, 210, 215, 0.45)";
+      }
+      ctx.fill();
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _renderDynamicObstacles(ctx) {
+    for (const dyn of this.dynamicObstacles) {
+      const isHit = dyn.hitFlash > 0;
+      ctx.save();
+      ctx.fillStyle = isHit ? "#5c2e22" : "#3a2920";
+      ctx.strokeStyle = isHit ? "#ff6b4a" : "#e59a3c";
+      ctx.lineWidth = isHit ? 2.5 : 2;
+      ctx.fillRect(dyn.x, dyn.y, dyn.width, dyn.height);
+      ctx.strokeRect(dyn.x, dyn.y, dyn.width, dyn.height);
+      ctx.restore();
     }
   }
 
