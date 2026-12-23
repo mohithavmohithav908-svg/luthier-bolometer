@@ -1,7 +1,7 @@
 import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
 import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
 import { ProgressionManager } from "./systems/progression.js";
-import { getLevelConfig } from "./levels.js";
+import { getLevelConfig, DIFFICULTY_SETTINGS } from "./levels.js";
 
 export const GAME_STATES = {
   MENU: "MENU",
@@ -25,6 +25,8 @@ export class Game {
 
     this.state = GAME_STATES.MENU;
     this.progression = new ProgressionManager(2);
+    this.difficulty = "NORMAL";
+    this.difficultyConfig = DIFFICULTY_SETTINGS.NORMAL;
     this.level = 1;
     this.levelConfig = getLevelConfig(1, this.width, this.height);
     this.score = 0;
@@ -123,6 +125,16 @@ export class Game {
     if (this.ui.pauseMenuBtn) {
       this.ui.pauseMenuBtn.addEventListener("click", () => this._setState(GAME_STATES.MENU));
     }
+    if (this.ui.difficultyGroup) {
+      this.ui.difficultyGroup.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-diff]");
+        if (!btn) return;
+        const diffKey = btn.getAttribute("data-diff");
+        if (DIFFICULTY_SETTINGS[diffKey]) {
+          this.setDifficulty(diffKey);
+        }
+      });
+    }
 
     window.addEventListener("keydown", this._onKeyDown);
     window.addEventListener("keyup", this._onKeyUp);
@@ -219,11 +231,19 @@ export class Game {
     this.input.mouse.isDown = false;
   }
 
+  setDifficulty(diffKey) {
+    if (!DIFFICULTY_SETTINGS[diffKey]) return;
+    this.difficulty = diffKey;
+    this.difficultyConfig = DIFFICULTY_SETTINGS[diffKey];
+    this._syncUI();
+  }
+
   startGame(levelNumber = 1) {
     if (!this.progression.isUnlocked(levelNumber)) {
       return;
     }
     this.level = levelNumber;
+    this.difficultyConfig = DIFFICULTY_SETTINGS[this.difficulty] || DIFFICULTY_SETTINGS.NORMAL;
     this.levelConfig = getLevelConfig(levelNumber, this.width, this.height);
     this.score = 0;
     this.timer = this.levelConfig.timer;
@@ -240,7 +260,7 @@ export class Game {
     this.signalStrength = 0;
     this.thermalCycle.reset({
       baseTemp: this.levelConfig.baseTemp,
-      amplitude: this.levelConfig.tempAmplitude,
+      amplitude: this.levelConfig.tempAmplitude * this.difficultyConfig.tempAmplitudeMultiplier,
       cycleDuration: (Math.PI * 2) / Math.max(0.1, this.levelConfig.tempSpeed),
     });
     this.collisionDamage = 20;
@@ -346,9 +366,10 @@ export class Game {
         this.rig.collisionFlash = 0.25;
         obs.hitFlash = 0.25;
         if (this.collisionNotifCooldown <= 0) {
-          this.rig.condition = Math.max(0, this.rig.condition - this.collisionDamage);
+          const dmg = Math.round(this.collisionDamage * this.difficultyConfig.damageMultiplier);
+          this.rig.condition = Math.max(0, this.rig.condition - dmg);
           this.collisionNotifCooldown = this.collisionCooldownDuration;
-          this._showNotification(`OBSTACLE COLLISION! (-${this.collisionDamage}%)`, "warn", 1.4);
+          this._showNotification(`OBSTACLE COLLISION! (-${dmg}%)`, "warn", 1.4);
           if (this.rig.condition <= 0) {
             this._triggerGameOver("Rig condition depleted from obstacle impacts.");
             return;
@@ -368,7 +389,8 @@ export class Game {
 
     this.rig.isScanning = this.input.mouse.isDown && this.rig.energy > 0;
     if (this.rig.isScanning) {
-      this.rig.energy = Math.max(0, this.rig.energy - this.rig.energyDrainRate * dt);
+      const drain = this.rig.energyDrainRate * this.difficultyConfig.energyDrainMultiplier;
+      this.rig.energy = Math.max(0, this.rig.energy - drain * dt);
       this.rig.energyRegenTimer = this.rig.energyRegenDelay;
       if (this.rig.energy <= 0) {
         this.rig.isScanning = false;
@@ -377,10 +399,8 @@ export class Game {
       if (this.rig.energyRegenTimer > 0) {
         this.rig.energyRegenTimer = Math.max(0, this.rig.energyRegenTimer - dt);
       } else {
-        this.rig.energy = Math.min(
-          this.rig.maxEnergy,
-          this.rig.energy + this.rig.energyRegenRate * dt
-        );
+        const regen = this.rig.energyRegenRate * this.difficultyConfig.energyRegenMultiplier;
+        this.rig.energy = Math.min(this.rig.maxEnergy, this.rig.energy + regen * dt);
       }
     }
 
@@ -414,7 +434,7 @@ export class Game {
 
       if (dist <= this.scanRange + source.radius) {
         const proximity = Math.max(0, 1 - dist / (this.scanRange + source.radius));
-        bestSignal = Math.max(bestSignal, proximity);
+        bestSignal = Math.max(bestSignal, proximity * (source.intensity ?? 1));
       }
 
       if (!this.rig.isScanning) {
@@ -436,13 +456,21 @@ export class Game {
       const blocked = this._isLineBlockedByObstacle(this.rig.x, this.rig.y, source.x, source.y);
 
       if (inCone && !blocked) {
-        const rate = 1.15 * this.thermalCycle.scanRateMultiplier;
+        const rate =
+          (source.scanSpeed ?? 1.15) *
+          this.difficultyConfig.scanSensitivity *
+          this.thermalCycle.scanRateMultiplier;
         source.progress = Math.min(1, source.progress + dt * rate);
         if (source.progress >= 1) {
           source.detected = true;
           source.pulse = 0;
-          this.score += 100;
-          this._showNotification("HEAT SOURCE DETECTED! (+100)", "success", 2.2);
+          const reward = source.scoreReward ?? 100;
+          this.score += reward;
+          this._showNotification(
+            `${(source.label || "HEAT SOURCE").toUpperCase()} DETECTED! (+${reward})`,
+            "success",
+            2.2
+          );
           this._checkLevelComplete();
         }
       } else {
@@ -720,6 +748,17 @@ export class Game {
     }
     if (this.ui.levelEl) {
       this.ui.levelEl.textContent = `${this.level} · ${this.levelConfig.name}`;
+    }
+    if (this.ui.difficultyEl) {
+      this.ui.difficultyEl.textContent = this.difficulty;
+    }
+    if (this.ui.difficultyGroup) {
+      for (const btn of this.ui.difficultyGroup.querySelectorAll("[data-diff]")) {
+        btn.classList.toggle("active", btn.getAttribute("data-diff") === this.difficulty);
+      }
+    }
+    if (this.ui.difficultyDescEl) {
+      this.ui.difficultyDescEl.textContent = this.difficultyConfig.description;
     }
     if (this.ui.scoreEl) {
       this.ui.scoreEl.textContent = String(this.score);

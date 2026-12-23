@@ -43,6 +43,10 @@
           </div>
         </div>
         <div class="hud-item">
+          <span class="hud-label">Mode</span>
+          <span id="hud-difficulty" class="hud-value">NORMAL</span>
+        </div>
+        <div class="hud-item">
           <span class="hud-label">Level</span>
           <span id="hud-level" class="hud-value">1</span>
         </div>
@@ -69,6 +73,14 @@
           <p class="overlay-copy">
             Operate your soundboard-fret bolometer rig across the bench. Aim radiant sensors
             toward hidden thermal anomalies before ambient temperature shifts interfere.
+          </p>
+          <div id="difficulty-group" class="difficulty-group" role="group" aria-label="Difficulty">
+            <button class="btn-diff" data-diff="EASY" type="button">EASY</button>
+            <button class="btn-diff active" data-diff="NORMAL" type="button">NORMAL</button>
+            <button class="btn-diff" data-diff="HARD" type="button">HARD</button>
+          </div>
+          <p id="difficulty-desc" class="difficulty-desc">
+            Balanced workshop conditions and standard bolometer calibration.
           </p>
           <div id="level-select-list" class="level-list" aria-label="Level selection"></div>
         </div>

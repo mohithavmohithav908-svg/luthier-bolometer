@@ -1,7 +1,79 @@
 /**
- * Declarative level configurations for Luthier Bolometer.
- * Keeps Level 1 and Level 2 environments, obstacles, and heat sources separate.
+ * Declarative level configurations, heat source types, and difficulty settings
+ * for Luthier Bolometer.
  */
+
+export const HEAT_SOURCE_TYPES = {
+  WEAK: {
+    type: "WEAK",
+    label: "Weak Thermal Leak",
+    intensity: 0.65,
+    scanSpeed: 0.85,
+    scoreReward: 100,
+    glowColor: "rgba(255, 190, 102, 0.7)",
+  },
+  MEDIUM: {
+    type: "MEDIUM",
+    label: "Medium Resonance Spot",
+    intensity: 0.85,
+    scanSpeed: 1.15,
+    scoreReward: 150,
+    glowColor: "rgba(255, 136, 48, 0.8)",
+  },
+  STRONG: {
+    type: "STRONG",
+    label: "Strong Kiln Core",
+    intensity: 1.0,
+    scanSpeed: 1.45,
+    scoreReward: 200,
+    glowColor: "rgba(255, 86, 48, 0.9)",
+  },
+};
+
+export const DIFFICULTY_SETTINGS = {
+  EASY: {
+    id: "EASY",
+    label: "EASY",
+    description: "Relaxed scanning, faster energy regen, and lower collision damage.",
+    scanSensitivity: 1.25,
+    energyDrainMultiplier: 0.75,
+    energyRegenMultiplier: 1.3,
+    damageMultiplier: 0.5,
+    tempAmplitudeMultiplier: 0.75,
+  },
+  NORMAL: {
+    id: "NORMAL",
+    label: "NORMAL",
+    description: "Balanced workshop conditions and standard bolometer calibration.",
+    scanSensitivity: 1.0,
+    energyDrainMultiplier: 1.0,
+    energyRegenMultiplier: 1.0,
+    damageMultiplier: 1.0,
+    tempAmplitudeMultiplier: 1.0,
+  },
+  HARD: {
+    id: "HARD",
+    label: "HARD",
+    description: "Tighter energy budget, stronger temperature swings, and higher damage.",
+    scanSensitivity: 0.82,
+    energyDrainMultiplier: 1.25,
+    energyRegenMultiplier: 0.85,
+    damageMultiplier: 1.5,
+    tempAmplitudeMultiplier: 1.25,
+  },
+};
+
+function createHeatSource(x, y, typeConfig) {
+  return {
+    x,
+    y,
+    radius: 16,
+    progress: 0,
+    detected: false,
+    pulse: 0,
+    ...typeConfig,
+  };
+}
 
 export function getLevelConfig(levelNumber, width, height) {
   const w = Math.max(320, width);
@@ -30,10 +102,10 @@ export function getLevelConfig(levelNumber, width, height) {
         rosetteColor: "rgba(255, 168, 76, 0.14)",
       },
       heatSources: [
-        { x: padX + innerW * 0.12, y: padY + innerH * 0.78, radius: 16, progress: 0, detected: false, pulse: 0 },
-        { x: padX + innerW * 0.48, y: padY + innerH * 0.14, radius: 16, progress: 0, detected: false, pulse: 0 },
-        { x: padX + innerW * 0.88, y: padY + innerH * 0.22, radius: 16, progress: 0, detected: false, pulse: 0 },
-        { x: padX + innerW * 0.82, y: padY + innerH * 0.8, radius: 16, progress: 0, detected: false, pulse: 0 },
+        createHeatSource(padX + innerW * 0.12, padY + innerH * 0.78, HEAT_SOURCE_TYPES.WEAK),
+        createHeatSource(padX + innerW * 0.48, padY + innerH * 0.14, HEAT_SOURCE_TYPES.MEDIUM),
+        createHeatSource(padX + innerW * 0.88, padY + innerH * 0.22, HEAT_SOURCE_TYPES.STRONG),
+        createHeatSource(padX + innerW * 0.82, padY + innerH * 0.8, HEAT_SOURCE_TYPES.MEDIUM),
       ],
       obstacles: [
         { x: w * 0.22, y: h * 0.34, width: 30, height: 96, label: "Soundboard Jig", hitFlash: 0 },
@@ -62,9 +134,9 @@ export function getLevelConfig(levelNumber, width, height) {
       rosetteColor: "rgba(229, 154, 60, 0.09)",
     },
     heatSources: [
-      { x: padX + innerW * 0.15, y: padY + innerH * 0.2, radius: 16, progress: 0, detected: false, pulse: 0 },
-      { x: padX + innerW * 0.85, y: padY + innerH * 0.25, radius: 16, progress: 0, detected: false, pulse: 0 },
-      { x: padX + innerW * 0.55, y: padY + innerH * 0.82, radius: 16, progress: 0, detected: false, pulse: 0 },
+      createHeatSource(padX + innerW * 0.15, padY + innerH * 0.2, HEAT_SOURCE_TYPES.STRONG),
+      createHeatSource(padX + innerW * 0.85, padY + innerH * 0.25, HEAT_SOURCE_TYPES.MEDIUM),
+      createHeatSource(padX + innerW * 0.55, padY + innerH * 0.82, HEAT_SOURCE_TYPES.WEAK),
     ],
     obstacles: [
       { x: w * 0.28, y: h * 0.24, width: 78, height: 28, label: "Brace", hitFlash: 0 },
