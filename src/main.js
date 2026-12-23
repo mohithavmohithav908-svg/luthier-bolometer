@@ -80,12 +80,16 @@ const game = new Game(canvas, {
 
 function resizeCanvas() {
   const rect = canvas.parentElement.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.max(320, Math.floor(rect.width));
   const height = Math.max(240, Math.floor(rect.height));
+  const targetW = Math.floor(width * dpr);
+  const targetH = Math.floor(height * dpr);
 
-  canvas.width = Math.floor(width * dpr);
-  canvas.height = Math.floor(height * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   game.resize(width, height);

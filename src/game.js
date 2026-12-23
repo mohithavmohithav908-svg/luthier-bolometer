@@ -692,7 +692,11 @@ export class Game {
     if (speed > 40) {
       this.audio.playFootstep();
     }
-    if (!this.prefersReducedMotion) {
+    const allowParticles =
+      !this.prefersReducedMotion &&
+      !this.settingsManager.settings.reducedMotion &&
+      this.settingsManager.settings.particles;
+    if (allowParticles) {
       for (const mote of this.ambientDust) {
         mote.x = (mote.x + mote.vx * dt) % this.width;
         mote.y = (mote.y + mote.vy * dt + this.height) % this.height;
@@ -1064,7 +1068,13 @@ export class Game {
   }
 
   _renderAmbientDust(ctx) {
-    if (this.prefersReducedMotion) return;
+    if (
+      this.prefersReducedMotion ||
+      this.settingsManager.settings.reducedMotion ||
+      !this.settingsManager.settings.particles
+    ) {
+      return;
+    }
     ctx.save();
     for (const mote of this.ambientDust) {
       ctx.beginPath();
@@ -1427,12 +1437,16 @@ export class Game {
       const showObj = this.state === GAME_STATES.PLAYING;
       this.ui.objectivesEl.classList.toggle("hidden", !showObj);
       if (showObj) {
-        this.ui.objectivesEl.innerHTML = (this.levelConfig.objectives || [])
+        const html = (this.levelConfig.objectives || [])
           .map((obj) => {
             const done = this._isObjectiveComplete(obj);
             return `<div class="obj-item${done ? " obj-done" : ""}">${done ? "✓" : "○"} ${obj.label}</div>`;
           })
           .join("");
+        if (html !== this._lastObjectivesHtml) {
+          this._lastObjectivesHtml = html;
+          this.ui.objectivesEl.innerHTML = html;
+        }
       }
     }
     if (this.ui.menuOverlay) {
