@@ -15,8 +15,12 @@ const game = new Game(canvas, {
   scoreEl: document.getElementById("hud-score"),
   timerEl: document.getElementById("hud-timer"),
   menuOverlay: document.getElementById("menu-overlay"),
-  startBtn: document.getElementById("start-btn"),
-  startLevel2Btn: document.getElementById("start-level2-btn"),
+  levelSelectList: document.getElementById("level-select-list"),
+  levelCompleteOverlay: document.getElementById("level-complete-overlay"),
+  completeTitleEl: document.getElementById("complete-title"),
+  completeScoreEl: document.getElementById("complete-score"),
+  continueBtn: document.getElementById("continue-btn"),
+  backMenuBtn: document.getElementById("back-menu-btn"),
 });
 
 function resizeCanvas() {

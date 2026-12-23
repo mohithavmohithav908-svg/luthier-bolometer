@@ -301,6 +301,71 @@ body {
   transform: translateY(0);
 }
 
+.level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.level-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.level-card.locked {
+  opacity: 0.62;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.level-card.completed {
+  border-color: rgba(155, 224, 123, 0.45);
+}
+
+.level-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.level-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.level-status {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.level-status.status-completed {
+  color: #9be07b;
+}
+
+.level-status.status-locked {
+  color: #b7a99a;
+}
+
+.btn-play {
+  padding: 8px 16px;
+  font-size: 0.85rem;
+}
+
+.btn-play:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
 @media (max-width: 640px) {
   .app-shell {
     padding: 10px;

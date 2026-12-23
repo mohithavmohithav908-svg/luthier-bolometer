@@ -1,5 +1,6 @@
 import { resolveCircleRectCollision, segmentIntersectsRect } from "./systems/collision.js";
 import { ThermalCycle, TEMPERATURE_STATES } from "./systems/thermal.js";
+import { ProgressionManager } from "./systems/progression.js";
 import { getLevelConfig } from "./levels.js";
 
 export const GAME_STATES = {
@@ -20,6 +21,7 @@ export class Game {
     this.height = canvas.clientHeight || 500;
 
     this.state = GAME_STATES.MENU;
+    this.progression = new ProgressionManager(2);
     this.level = 1;
     this.levelConfig = getLevelConfig(1, this.width, this.height);
     this.score = 0;
@@ -76,11 +78,19 @@ export class Game {
   }
 
   _bindEvents() {
-    if (this.ui.startBtn) {
-      this.ui.startBtn.addEventListener("click", () => this.startGame(1));
+    if (this.ui.continueBtn) {
+      this.ui.continueBtn.addEventListener("click", () => {
+        const nextLevel = this.level + 1;
+        if (this.progression.isUnlocked(nextLevel)) {
+          this.startGame(nextLevel);
+        }
+      });
     }
-    if (this.ui.startLevel2Btn) {
-      this.ui.startLevel2Btn.addEventListener("click", () => this.startGame(2));
+    if (this.ui.backMenuBtn) {
+      this.ui.backMenuBtn.addEventListener("click", () => {
+        this.state = GAME_STATES.MENU;
+        this._syncUI();
+      });
     }
 
     window.addEventListener("keydown", this._onKeyDown);
@@ -131,6 +141,9 @@ export class Game {
   }
 
   startGame(levelNumber = 1) {
+    if (!this.progression.isUnlocked(levelNumber)) {
+      return;
+    }
     this.level = levelNumber;
     this.levelConfig = getLevelConfig(levelNumber, this.width, this.height);
     this.score = 0;
@@ -311,10 +324,20 @@ export class Game {
           source.pulse = 0;
           this.score += 100;
           this._showNotification("HEAT SOURCE DETECTED! (+100)", "success", 2.2);
+          this._checkLevelComplete();
         }
       } else {
         source.progress = Math.max(0, source.progress - dt * 0.25);
       }
+    }
+  }
+
+  _checkLevelComplete() {
+    if (this.heatSources.length > 0 && this.heatSources.every((s) => s.detected)) {
+      this.progression.completeLevel(this.level);
+      this.state = this.level < 2 ? GAME_STATES.LEVEL_COMPLETE : GAME_STATES.WIN;
+      this.rig.isScanning = false;
+      this.input.mouse.isDown = false;
     }
   }
 
@@ -574,7 +597,79 @@ export class Game {
       this.ui.timerEl.textContent = `${this.timer.toFixed(1)}s`;
     }
     if (this.ui.menuOverlay) {
-      this.ui.menuOverlay.classList.toggle("hidden", this.state !== GAME_STATES.MENU);
+      const showMenu = this.state === GAME_STATES.MENU;
+      this.ui.menuOverlay.classList.toggle("hidden", !showMenu);
+      if (showMenu) {
+        this._renderLevelSelect();
+      }
+    }
+    if (this.ui.levelCompleteOverlay) {
+      const showComplete =
+        this.state === GAME_STATES.LEVEL_COMPLETE || this.state === GAME_STATES.WIN;
+      this.ui.levelCompleteOverlay.classList.toggle("hidden", !showComplete);
+      if (showComplete) {
+        if (this.ui.completeTitleEl) {
+          this.ui.completeTitleEl.textContent =
+            this.state === GAME_STATES.WIN
+              ? "All Workshops Mapped!"
+              : `Level ${this.level} Complete!`;
+        }
+        if (this.ui.completeScoreEl) {
+          this.ui.completeScoreEl.textContent = `Final Score: ${this.score}`;
+        }
+        if (this.ui.continueBtn) {
+          const hasNext = this.level < 2 && this.progression.isUnlocked(this.level + 1);
+          this.ui.continueBtn.style.display = hasNext ? "inline-block" : "none";
+        }
+      }
+    }
+  }
+
+  _renderLevelSelect() {
+    const container = this.ui.levelSelectList;
+    if (!container) return;
+
+    const levels = [
+      { number: 1, title: "Level 1 – Acoustic Workshop" },
+      { number: 2, title: "Level 2 – Advanced Workshop" },
+    ];
+
+    container.innerHTML = "";
+    for (const lvl of levels) {
+      const unlocked = this.progression.isUnlocked(lvl.number);
+      const completed = this.progression.isCompleted(lvl.number);
+
+      const card = document.createElement("div");
+      card.className = `level-card${unlocked ? "" : " locked"}${completed ? " completed" : ""}`;
+
+      const info = document.createElement("div");
+      info.className = "level-info";
+
+      const title = document.createElement("span");
+      title.className = "level-title";
+      title.textContent = unlocked ? lvl.title : `🔒 ${lvl.title}`;
+
+      const status = document.createElement("span");
+      status.className = `level-status${
+        completed ? " status-completed" : unlocked ? "" : " status-locked"
+      }`;
+      status.textContent = completed ? "Completed" : unlocked ? "Unlocked" : "Locked";
+
+      info.appendChild(title);
+      info.appendChild(status);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-primary btn-play";
+      btn.textContent = unlocked ? "Play" : "Locked";
+      btn.disabled = !unlocked;
+      if (unlocked) {
+        btn.addEventListener("click", () => this.startGame(lvl.number));
+      }
+
+      card.appendChild(info);
+      card.appendChild(btn);
+      container.appendChild(card);
     }
   }
 }
